@@ -1,0 +1,79 @@
+---
+import Tv from './Tv.astro';
+---
+
+<section id="sobre-mi">
+	<a class="sit" href="#tele">
+		Siéntate a ver la tele
+	</a>
+</section>
+
+<Tv id="tele" title="Quién soy" page={100}>
+	<p>
+		Soy Javi Lázaro, desarrollador de software y consultor de IA y automatización con base en el
+		País Vasco. Me interesa el punto donde confluyen sistemas fiables, pipelines de datos y agentes
+		útiles en producción—no demos aisladas.
+	</p>
+	<ol>
+		<li>
+			<strong>Backend &amp; Sistemas:</strong> Python (FastAPI, Django, Polars, Celery), Rust y
+			bases de datos como PostgreSQL y TimescaleDB sobre Linux y Docker.
+		</li>
+		<li>
+			<strong>IA Aplicada &amp; MCP:</strong> Sistemas multi-agente, integración MCP, inferencia
+			local (Ollama, llama.cpp) y control de latencia y costes.
+		</li>
+		<li>
+			<strong>Datos en planta y negocio:</strong> Telemetría industrial en tiempo real (PLCs, MQTT,
+			LoRa) y automatización orientada a operaciones.
+		</li>
+	</ol>
+
+	<p>
+		Combino ingeniería con consultoría en{' '}
+		<a href="https://arriakamarketing.com">Arriaka Marketing</a>, desarrollo proyectos open source
+		como <strong>lazarobox-shell</strong> (workspace multi-agente en Rust),{' '}
+		<strong>OxideGate</strong> (medición de consumo de tokens) y <strong>mcp-savings</strong>
+		(optimización de conexiones MCP), y curso Ingeniería de Tecnologías de la Información en la
+		UNED. Si buscas rigor técnico, eficiencia de recursos y criterio arquitectónico, hablamos.
+	</p>
+
+	<a slot="keys" href="https://github.com/pichu2707">
+		GitHub
+	</a>
+	<a slot="keys" href="#proyectos">
+		Proyectos
+	</a>
+	<a slot="keys" href="#stack">
+		Stack
+	</a>
+	<a slot="keys" href="#sobre-mi">
+		Levantarse
+	</a>
+</Tv>
+
+<style>
+	#sobre-mi {
+		min-height: 100vh;
+		box-sizing: border-box;
+		display: grid;
+		place-content: end center;
+		padding-bottom: 9rem;
+	}
+
+	.sit {
+		padding: 0.8rem 1.4rem;
+		background: #fff6e6;
+		color: #2a1c12;
+		font-weight: 600;
+	}
+
+	/* Escondido hasta llegar al salón */
+	:global([data-scene]) .sit {
+		visibility: hidden;
+	}
+
+	:global([data-room='sobre-mi']) .sit {
+		visibility: visible;
+	}
+</style>

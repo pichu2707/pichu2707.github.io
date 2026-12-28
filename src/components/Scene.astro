@@ -1,0 +1,407 @@
+---
+// Los enlaces del menú. Cada id debe coincidir con el de una <section> de la página
+// y con una clave de `rooms`, más abajo.
+const links = [
+	{ id: 'inicio', label: 'Entrada' },
+	{ id: 'sobre-mi', label: 'Quién soy' },
+	{ id: 'proyectos', label: 'Proyectos' },
+	{ id: 'stack', label: 'Stack' },
+	{ id: 'aprendiendo', label: 'Aprendiendo' },
+];
+---
+
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<nav class="rooms" aria-label="Habitaciones">
+	{links.map(({ id, label }) => (
+		<a href={`#${id}`}>{label}</a>
+	))}
+</nav>
+
+<script>
+	import * as THREE from 'three';
+	import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+	import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+	const EYE_HEIGHT = 1.55; // metros
+	const WALK_SPEED = 1.5; // metros por segundo
+
+	// 1. EL PLANO: puntos por los que se puede pisar, vistos desde arriba [x, z].
+	//    Cada punto dice desde cuál se llega a él (`from`), así que forman un árbol
+	//    cuya raíz es la entrada.
+	const spots = {
+		entrance: { at: [-0.2, 1.75], from: null },
+		hall: { at: [-0.2, 1.1], from: 'entrance' },
+
+		livingDoor: { at: [-0.75, 0.78], from: 'hall' },
+		livingInside: { at: [-1.4, 0.74], from: 'livingDoor' },
+		living: { at: [-1.8, 0.4], from: 'livingInside' },
+
+		bathroomDoor: { at: [-1.62, 1.5], from: 'livingInside' },
+		bathroomInside: { at: [-1.62, 2.3], from: 'bathroomDoor' },
+		bathroom: { at: [-1.8, 2.5], from: 'bathroomInside' },
+
+		rug: { at: [-2.6, -0.2], from: 'living' },
+		besideSofa: { at: [-3.9, -0.55], from: 'rug' },
+		chair: { at: [-5.1, -0.46], from: 'besideSofa' }, // mi silla, frente a la tele
+		behindChair: { at: [-4.55, -1.25], from: 'besideSofa' },
+		bedroomDoor: { at: [-5.2, -1.6], from: 'behindChair' },
+		bedroomInside: { at: [-5.2, -2.4], from: 'bedroomDoor' },
+		bedsFoot: { at: [-4.2, -2.85], from: 'bedroomInside' },
+		bedroom: { at: [-3.5, -3.4], from: 'bedsFoot' }, // entre las dos camas, ante la mesilla
+		bed: { at: [-3.95, -4.45], from: 'bedroom' }, // sentados en la cama de la izquierda
+
+		hallEnd: { at: [-0.2, -0.5], from: 'hall' },
+		kitchenDoor: { at: [0.1, -0.82], from: 'hallEnd' },
+		kitchenInside: { at: [1, -0.82], from: 'kitchenDoor' },
+		kitchen: { at: [2.7, -0.4], from: 'kitchenInside' },
+	} as const;
+	type Spot = keyof typeof spots;
+
+	// Los puntos donde uno se sienta, y a qué altura quedan los ojos
+	const seats: Partial<Record<Spot, number>> = { chair: 1.25, bed: 1.2 };
+
+	// 2. LAS HABITACIONES: dónde te paras y qué miras al llegar
+	//    `closeUp` es opcional: después de sentarte, la cámara se acerca hasta ahí.
+	type Room = { spot: Spot; lookAt: THREE.Vector3; closeUp?: THREE.Vector3 };
+	const rooms: Record<string, Room> = {
+		inicio: { spot: 'entrance', lookAt: new THREE.Vector3(-0.25, 1.25, -1.9) },
+		'sobre-mi': { spot: 'living', lookAt: new THREE.Vector3(-5.1, 1, -0.1) },
+		tele: { spot: 'chair', lookAt: new THREE.Vector3(), closeUp: new THREE.Vector3() },
+		proyectos: { spot: 'bathroom', lookAt: new THREE.Vector3(-2.5, 0.65, 4.6) },
+		stack: { spot: 'kitchen', lookAt: new THREE.Vector3(3.1, 1.3, 1.5) },
+		aprendiendo: { spot: 'bedroom', lookAt: new THREE.Vector3(-3.5, 0.55, -5) },
+		cajon: {
+			spot: 'bed',
+			lookAt: new THREE.Vector3(-3.51, 0.36, -4.88),
+			closeUp: new THREE.Vector3(-3.62, 1, -4.48),
+		},
+	};
+
+	// 3. LA RUTA: subimos desde los dos puntos hacia la entrada hasta encontrar
+	//    el primer sitio común, y unimos las dos mitades.
+	function pathToEntrance(spot: Spot) {
+		const path: Spot[] = [];
+		for (let s: Spot | null = spot; s; s = spots[s].from) path.push(s);
+		return path;
+	}
+
+	function findPath(start: Spot, end: Spot) {
+		const up = pathToEntrance(start);
+		const down = pathToEntrance(end);
+		const meeting = up.find((spot) => down.includes(spot))!;
+		return [
+			...up.slice(0, up.indexOf(meeting) + 1),
+			...down.slice(0, down.indexOf(meeting)).reverse(),
+		];
+	}
+
+	function toPosition(spot: Spot) {
+		const [x, z] = spots[spot].at;
+		return new THREE.Vector3(x, seats[spot] ?? EYE_HEIGHT, z);
+	}
+
+	// 4. PLATÓ, CÁMARA Y RENDERER
+	const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+	renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+	const scene = new THREE.Scene();
+	scene.background = new THREE.Color('#ffe2b0'); // el resplandor que entra por los balcones
+	const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 50);
+
+	let arrived = false; // ¿hemos llegado ya a la habitación?
+
+	function resize() {
+		const { clientWidth, clientHeight } = canvas;
+		renderer.setSize(clientWidth, clientHeight, false);
+		camera.aspect = clientWidth / clientHeight;
+		camera.fov = camera.aspect < 1 ? 80 : 60; // en un móvil vertical abrimos el ángulo
+		camera.updateProjectionMatrix();
+		arrived = false; // hay que volver a medir dónde cae la tele
+	}
+	window.addEventListener('resize', resize);
+	resize();
+
+	// 5. LUCES: una general suave y una bombilla por habitación
+	scene.add(new THREE.HemisphereLight('#fff1dc', '#b08a68', 1.3));
+	const lamps = [
+		[-0.2, -0.2], // recibidor
+		[-3, 0.1], // salón
+		[-3.5, -3.4], // dormitorio
+		[-2.6, 3.5], // baño
+		[2.4, -0.2], // cocina
+	];
+	for (const [x, z] of lamps) {
+		const lamp = new THREE.PointLight('#ffd7a3', 5, 6);
+		lamp.position.set(x, 1.95, z);
+		scene.add(lamp);
+	}
+
+	// 6. LA CASA
+	const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+	const { scene: house } = await loader.loadAsync(`${import.meta.env.BASE_URL}models/house.glb`);
+	scene.add(house);
+
+	const bedroomDoor = house.getObjectByName('door_bedroom')!;
+	const doorPosition = toPosition('bedroomDoor');
+
+	const drawer = house.getObjectByName('drawer_notes')!; // el cajón de la mesilla
+	const drawerClosed = drawer.position.z;
+	const DRAWER_TRAVEL = 0.31; // metros que sale al abrirse
+
+	const me = house.getObjectByName('living_me')!;
+	const spareChair = house.getObjectByName('chair_spare')!; // está entre la mesa y la tele
+	const tv = house.getObjectByName('living_tv_screen') as THREE.Mesh<
+		THREE.BufferGeometry,
+		THREE.MeshStandardMaterial
+	>;
+	const tvBox = new THREE.Box3().setFromObject(tv);
+	tvBox.getCenter(rooms.tele.lookAt); // la posición de la tele la dice el propio modelo
+	const tvSize = tvBox.getSize(new THREE.Vector3());
+	const tvLight = tv.material.emissive.clone();
+	const tvColor = tv.material.color.clone();
+
+	// 7. CAMINAR
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+	const currentRoom = () => rooms[location.hash.slice(1)];
+	const root = document.documentElement; // <html>, donde avisamos al CSS
+
+	let room: Room = currentRoom() ?? rooms.inicio;
+	let seatedFor = 0; // segundos que llevamos sentados
+	let nextSpot: Spot = room.spot; // el punto que pisamos o al que nos dirigimos
+	let walk: {
+		curve: THREE.CatmullRomCurve3;
+		path: Spot[];
+		length: number;
+		duration: number;
+		elapsed: number;
+	} | null = null;
+
+	function goTo(destination: Room) {
+		room = destination;
+		arrived = false;
+		seatedFor = 0;
+		delete root.dataset.room; // mientras andamos no se muestra ninguna sección
+		if (reducedMotion.matches) {
+			walk = null;
+			nextSpot = room.spot;
+			camera.position.copy(toPosition(nextSpot));
+			return;
+		}
+
+		// Si cambias de idea a mitad de camino, seguimos hasta el siguiente punto y
+		// desde ahí tomamos la ruta nueva: así nunca atajamos a través de una pared.
+		const path = findPath(nextSpot, room.spot);
+		const points = [camera.position.clone(), ...path.map(toPosition)];
+		if (points[0].distanceTo(points[1]) < 0.01) points.shift();
+		if (points.length < 2) return; // ya estamos aquí
+
+		const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+		const length = curve.getLength();
+		walk = { curve, path, length, duration: Math.max(length / WALK_SPEED, 1), elapsed: 0 };
+	}
+
+	// Al pulsar un enlace cambia el # de la URL. Escuchar eso, y no el clic, hace que
+	// también funcionen el botón «atrás» y los enlaces compartidos.
+	window.addEventListener('hashchange', () => {
+		const destination = currentRoom();
+		if (destination) goTo(destination);
+	});
+
+	const lookPoint = new THREE.Vector3();
+
+	function step(dt: number) {
+		lookPoint.copy(room.lookAt);
+		if (!walk) return;
+
+		walk.elapsed += dt;
+		const t = Math.min(walk.elapsed / walk.duration, 1);
+		const progress = THREE.MathUtils.smoothstep(t, 0, 1); // arranca y frena suave
+		walk.curve.getPointAt(progress, camera.position);
+		camera.position.y += Math.sin(progress * walk.length * 8) * 0.012; // el vaivén al andar
+
+		// Qué punto del plano es el siguiente
+		const last = walk.curve.points.length - 1;
+		const index = Math.ceil(walk.curve.getUtoTmapping(progress, 0) * last);
+		nextSpot = walk.path[Math.max(index - (last + 1 - walk.path.length), 0)];
+
+		// Miramos un metro por delante; en el último metro, giramos hacia la habitación
+		const metresLeft = (1 - progress) * walk.length;
+		if (metresLeft > 1) walk.curve.getPointAt(progress + 1 / walk.length, lookPoint);
+
+		if (t === 1) {
+			camera.position.copy(toPosition(nextSpot));
+			walk = null;
+		}
+	}
+
+	// 8. SENTARSE: ante la tele o ante el cajón
+	// A qué distancia hay que ponerse para que la pantalla llene la vista
+	function measureTvCloseUp() {
+		const closeUp = rooms.tele.closeUp!;
+		const viewHeight = Math.max(tvSize.y / 0.74, tvSize.x / 0.9 / camera.aspect);
+		const distance = viewHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+		tvBox.getCenter(closeUp);
+		closeUp.z = tvBox.min.z - distance;
+	}
+
+	// Pasamos dos esquinas de la pantalla de 3D a píxeles y se las damos al CSS
+	function placeTvContent() {
+		camera.updateMatrixWorld();
+		const front = tvBox.min.z;
+		const a = new THREE.Vector3(tvBox.min.x, tvBox.max.y, front).project(camera);
+		const b = new THREE.Vector3(tvBox.max.x, tvBox.min.y, front).project(camera);
+		const x = (v: number) => ((v + 1) / 2) * canvas.clientWidth;
+		const y = (v: number) => ((1 - v) / 2) * canvas.clientHeight;
+		root.style.setProperty('--tv-left', `${Math.min(x(a.x), x(b.x))}px`);
+		root.style.setProperty('--tv-top', `${y(a.y)}px`);
+		root.style.setProperty('--tv-width', `${Math.abs(x(b.x) - x(a.x))}px`);
+		root.style.setProperty('--tv-height', `${y(b.y) - y(a.y)}px`);
+	}
+
+	function settle(dt: number) {
+		if (walk || arrived) return;
+
+		if (room.closeUp) {
+			seatedFor += dt;
+			if (seatedFor < 0.9 && !reducedMotion.matches) return; // un momento para acomodarse
+			if (room === rooms.tele) measureTvCloseUp();
+			camera.position.lerp(room.closeUp, reducedMotion.matches ? 1 : 1 - Math.exp(-3 * dt));
+			if (camera.position.distanceTo(room.closeUp) > 0.004) return;
+			camera.position.copy(room.closeUp);
+			turnTo(1);
+			if (room === rooms.tele) placeTvContent();
+		}
+
+		arrived = true;
+		root.dataset.room = Object.keys(rooms).find((id) => rooms[id] === room);
+	}
+
+	// Pulsar una silla o la mesilla equivale a pulsar un enlace. Usamos cajas
+	// invisibles: son más fáciles de acertar con el dedo que las patas de una silla.
+	function hitBox(x: number, y: number, z: number, width: number, height: number, depth: number) {
+		const box = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth));
+		box.position.set(x, y, z);
+		box.updateMatrixWorld();
+		return box;
+	}
+	const chairs = [
+		hitBox(-5.1, 0.72, -0.46, 0.7, 1.45, 0.7),
+		hitBox(-4.7, 0.72, 1.16, 0.7, 1.45, 0.7),
+	];
+	const bedAndNightstand = [
+		hitBox(-4.35, 0.35, -4.5, 1, 0.7, 2),
+		hitBox(-3.5, 0.45, -5.25, 0.6, 0.9, 0.5),
+	];
+	// Estando en la habitación `from`, pulsar una de esas cajas nos lleva a `to`
+	const shortcuts = [
+		{ from: 'sobre-mi', to: 'tele', boxes: chairs },
+		{ from: 'aprendiendo', to: 'cajon', boxes: bedAndNightstand },
+	];
+	const raycaster = new THREE.Raycaster();
+
+	function shortcutAt(event: MouseEvent) {
+		const shortcut = shortcuts.find(({ from }) => room === rooms[from]);
+		if (!shortcut || !arrived) return;
+		if ((event.target as Element).closest('a, button, article')) return;
+		const pointer = new THREE.Vector2(
+			(event.clientX / canvas.clientWidth) * 2 - 1,
+			1 - (event.clientY / canvas.clientHeight) * 2,
+		);
+		raycaster.setFromCamera(pointer, camera);
+		if (raycaster.intersectObjects(shortcut.boxes).length) return shortcut.to;
+	}
+	window.addEventListener('pointermove', (event) => {
+		root.style.cursor = shortcutAt(event) ? 'pointer' : '';
+	});
+	window.addEventListener('click', (event) => {
+		const destination = shortcutAt(event);
+		if (!destination) return;
+		root.style.cursor = '';
+		location.hash = destination;
+	});
+
+	// 9. EL BUCLE
+	// `body` es un maniquí invisible: lo giramos de golpe hacia donde queremos mirar
+	// y la cámara copia ese giro poco a poco.
+	const body = new THREE.PerspectiveCamera();
+	const turnTo = (amount: number) => {
+		body.position.copy(camera.position);
+		body.lookAt(lookPoint);
+		camera.quaternion.slerp(body.quaternion, amount);
+	};
+
+	camera.position.copy(toPosition(room.spot));
+	step(0);
+	turnTo(1);
+	root.dataset.scene = 'ready'; // el CSS ya puede contar con la casa
+	// Al colocarse el texto sobre la tele, la página encoge: volvemos a nuestra sección
+	if (currentRoom()) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+
+	let last = 0;
+	renderer.setAnimationLoop((time) => {
+		const dt = Math.min((time - last) / 1000, 0.1); // segundos desde la última foto
+		last = time;
+
+		step(dt);
+		turnTo(reducedMotion.matches ? 1 : 1 - Math.exp(-4 * dt));
+
+		settle(dt);
+
+		// Al ocupar mi sitio desaparezco, y la pantalla se oscurece para poder leer
+		const watching = room === rooms.tele && !walk;
+		me.visible = !watching && camera.position.distanceTo(chairs[0].position) > 1.2;
+		spareChair.visible = !watching;
+		tv.material.emissive.set(watching ? '#020204' : tvLight);
+		tv.material.color.set(watching ? '#050508' : tvColor);
+
+		// La puerta del dormitorio se abre cuando te acercas
+		const open = camera.position.distanceTo(doorPosition) < 1.8 ? 1.5 : 0;
+		bedroomDoor.rotation.y = THREE.MathUtils.damp(bedroomDoor.rotation.y, open, 4, dt);
+
+		// El cajón sale en cuanto nos sentamos en la cama
+		const pulled = room === rooms.cajon && !walk ? drawerClosed + DRAWER_TRAVEL : drawerClosed;
+		drawer.position.z = reducedMotion.matches
+			? pulled
+			: THREE.MathUtils.damp(drawer.position.z, pulled, 4, dt);
+
+		renderer.render(scene, camera);
+	});
+</script>
+
+<style>
+	canvas {
+		position: fixed;
+		inset: 0;
+		z-index: -1; /* detrás del contenido HTML */
+		width: 100%;
+		height: 100%;
+	}
+
+	.rooms {
+		position: fixed;
+		inset: auto 1rem 1rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.rooms a {
+		padding: 0.6rem 1rem;
+		border-radius: 0.4rem;
+		background: #3b2a20;
+		color: #fff6e6;
+		font:
+			600 1rem/1 system-ui,
+			sans-serif;
+		text-decoration: none;
+	}
+
+	.rooms a:hover,
+	.rooms a:focus-visible {
+		background: #e0a23b;
+		color: #2a1c12;
+	}
+</style>

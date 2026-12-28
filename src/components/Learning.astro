@@ -1,0 +1,71 @@
+---
+const notes = [
+	{ title: 'TFM', url: 'https://github.com/pichu2707/TFM' },
+	{
+		title: 'TensorFlow vs JAX',
+		url: 'https://www.javilazaro.es/analytics/analisis-rendimiento-meridian/',
+	},
+	{ title: 'Ejercicios de Rust', url: 'https://www.javilazaro.es/ejercicios/rust/' },
+	{ title: 'Python ofensivo', url: 'https://github.com/pichu2707/python-hacking' },
+];
+---
+
+<section id="aprendiendo">
+	<a class="open" href="#cajon">
+		Abre el cajón
+	</a>
+</section>
+
+<section id="cajon">
+	<article>
+		<h2>Aprendiendo</h2>
+		<ul>
+			{notes.map(({ title, url }) => (
+				<li>
+					<a href={url}>{title}</a>
+				</li>
+			))}
+		</ul>
+		<a href="#aprendiendo">Cerrar el cajón</a>
+	</article>
+</section>
+
+<style>
+	section {
+		min-height: 100vh;
+		box-sizing: border-box;
+		display: grid;
+		place-content: end center;
+		padding: 1rem 1rem 9rem;
+	}
+
+	.open,
+	article {
+		padding: 0.8rem 1.4rem;
+		background: #fff6e6;
+		color: #2a1c12;
+	}
+
+	a {
+		color: inherit;
+	}
+
+	/* En pantallas anchas, la lista va a la derecha del cajón */
+	@media (min-width: 60rem) {
+		#cajon {
+			place-content: center end;
+			padding-right: 6vw;
+		}
+	}
+
+	/* Todo escondido hasta llegar */
+	:global([data-scene]) .open,
+	:global([data-scene]) article {
+		visibility: hidden;
+	}
+
+	:global([data-room='aprendiendo']) .open,
+	:global([data-room='cajon']) article {
+		visibility: visible;
+	}
+</style>

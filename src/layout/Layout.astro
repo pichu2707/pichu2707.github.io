@@ -1,0 +1,35 @@
+---
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="description" content={description} />
+		<title>{title}</title>
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+	</head>
+	<body>
+		<slot />
+	</body>
+</html>
+
+<style is:global>
+	:root {
+		font-size: 16px;
+	}
+
+	body {
+		margin: 0;
+		font:
+			1.125rem/1.6 system-ui,
+			sans-serif;
+	}
+
+	a {
+		color: #7aa89f;
+	}
+</style>
