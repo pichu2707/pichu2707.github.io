@@ -929,8 +929,29 @@ for y, z, r, h, m, cap in ((-0.07, 0.02, 0.026, 0.11, "mustard", "brass"), (0.0,
 
 # toilet beside the door, with its back to the left wall
 wy = -2.85
-box("toilet_tank", -0.12, wy, 0.36, 0.18, 0.42, 0.4, "white", 0.04)
-box("toilet_base", -0.39, wy, 0, 0.4, 0.25, 0.34, "white", 0.07)
+box("toilet_base", -0.32, wy, 0, 0.52, 0.25, 0.34, "white", 0.07)
+# old high cistern: tank by the ceiling, pipe down to the bowl and a chain to pull
+tz = 1.82
+box("cistern", -0.11, wy, tz, 0.2, 0.44, 0.28, "white", 0.035)
+box("cistern_lid", -0.115, wy, tz + 0.28, 0.23, 0.47, 0.03, "white", 0.012)
+for s in (-1, 1):
+    box("cistern_bracket", -0.09, wy + s * 0.15, tz - 0.03, 0.18, 0.025, 0.03, "iron", 0.006)
+    box("cistern_bracket", -0.012, wy + s * 0.15, tz - 0.16, 0.024, 0.025, 0.16, "iron", 0.006)
+cyl("cistern_pipe", -0.06, wy, 0.28, 0.02, tz - 0.28, "white", bevel=0)
+for z in (0.34, 1.05, tz - 0.05):
+    cyl("cistern_pipe_ring", -0.06, wy, z, 0.028, 0.03, "metal", bevel=0.004)
+chx, chy, chz = -0.16, wy + 0.3, tz + 0.2           # the chain hangs on the side of the paper
+box("cistern_lever", chx, wy + 0.255, chz, 0.022, 0.13, 0.014, "iron", 0.004)
+links, step = 26, 0.03
+for i in range(links):
+    bpy.ops.mesh.primitive_torus_add(major_segments=10, minor_segments=5, major_radius=0.011, minor_radius=0.003,
+                                     location=(chx, chy, chz - 0.012 - i * step))
+    o = bpy.context.object                           # stretched links, each one turned a quarter
+    o.scale, o.rotation_euler = (1.7, 1, 1), (0, math.radians(90), math.radians(90 * (i % 2)))
+    finish(o, "chain_link", "metal", smooth=True)
+handle = chz - 0.012 - links * step
+ball("chain_ring", chx, chy, handle + 0.012, 0.012, "brass")
+ball("chain_handle", chx, chy, handle - 0.045, 0.024, "white", (1, 1, 2.2))
 cyl("toilet_seat", -0.47, wy, 0.33, 0.2, 0.07, "white", bevel=0.03)
 # project roll on the wall of the door, within reach of whoever sits.
 # The web app (src/lib/paperRoll.ts) hangs the paper from paper_roll.
