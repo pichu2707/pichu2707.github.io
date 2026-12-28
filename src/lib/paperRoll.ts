@@ -10,12 +10,26 @@ const FLOOR = 0.012;
 const OVER_ROLL = (RADIUS * Math.PI) / 2; // papel que se ve sobre el rollo antes de caer
 const STEPS = 200;
 
-export function createPaperRoll(scene: THREE.Scene, camera: THREE.Camera, roll: THREE.Object3D) {
+// `turn` es el giro del rollo: con 0, el papel cae por el lado +x
+export function createPaperRoll(
+	scene: THREE.Scene,
+	camera: THREE.Camera,
+	roll: THREE.Object3D,
+	turn = 0,
+) {
 	const section = document.querySelector<HTMLElement>('#rollo');
 	const dialogs = [...document.querySelectorAll<HTMLDialogElement>('#rollo dialog')];
 	const button = document.querySelector<HTMLButtonElement>('#rollo [data-cut]');
 	const count = Math.max(dialogs.length, 1);
 	const centre = roll.getWorldPosition(new THREE.Vector3());
+
+	// Las tiras se dibujan como si el rollo estuviera en x = 0, z = 0 y sin girar;
+	// este grupo las lleva a su sitio
+	const holder = new THREE.Group();
+	holder.position.set(centre.x, 0, centre.z);
+	holder.rotation.y = turn;
+	holder.updateMatrixWorld();
+	scene.add(holder);
 
 	const print = printPaper(dialogs);
 	const material = new THREE.MeshStandardMaterial({
@@ -30,7 +44,8 @@ export function createPaperRoll(scene: THREE.Scene, camera: THREE.Camera, roll: 
 	const lower = createStrip(material); // lo que cae al cortar una hoja
 	const loose = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, SHEET), material); // la hoja cortada
 	loose.visible = false;
-	scene.add(upper, lower, loose);
+	holder.add(upper, lower);
+	scene.add(loose);
 
 	let pulled = 1; // hojas que han salido del rollo
 	let current = 0; // la hoja que cuelga justo debajo
@@ -46,18 +61,14 @@ export function createPaperRoll(scene: THREE.Scene, camera: THREE.Camera, roll: 
 	function pointAt(distance: number, drop = 0) {
 		if (distance < 0) {
 			const angle = -distance / RADIUS;
-			return new THREE.Vector3(
-				centre.x + RADIUS * Math.cos(angle),
-				centre.y + RADIUS * Math.sin(angle),
-				centre.z,
-			);
+			return new THREE.Vector3(RADIUS * Math.cos(angle), centre.y + RADIUS * Math.sin(angle), 0);
 		}
-		const x = centre.x + RADIUS;
+		const x = RADIUS;
 		const height = centre.y - distance - drop;
-		if (height > FLOOR) return new THREE.Vector3(x, height, centre.z);
+		if (height > FLOOR) return new THREE.Vector3(x, height, 0);
 		const folds = (FLOOR - height) / SHEET;
 		const zigzag = 1 - Math.abs((folds % 2) - 1);
-		return new THREE.Vector3(x + zigzag * SHEET, FLOOR + folds * 0.006, centre.z);
+		return new THREE.Vector3(x + zigzag * SHEET, FLOOR + folds * 0.006, 0);
 	}
 
 	// Coloca una tira entre dos distancias. La `v` de cada punto dice qué trozo del
@@ -118,12 +129,13 @@ export function createPaperRoll(scene: THREE.Scene, camera: THREE.Camera, roll: 
 
 	const start = new THREE.Vector3();
 	const end = new THREE.Vector3();
-	const hanging = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+	const hanging = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2 + turn, 0));
 
 	function moveLooseSheet(sheet: number) {
 		const eased = THREE.MathUtils.smootherstep(flight, 0, 1);
 		start.copy(pointAt((pulled - sheet - 0.5) * SHEET));
 		start.x += 0.002;
+		holder.localToWorld(start);
 		camera.getWorldDirection(end).multiplyScalar(0.27).add(camera.position);
 		loose.position.lerpVectors(start, end, eased);
 		loose.quaternion.slerpQuaternions(hanging, camera.quaternion, eased);

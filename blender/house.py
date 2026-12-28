@@ -1,7 +1,7 @@
 """Builds the portfolio house for a first-person walk, exports it and renders previews.
 
 Usage: blender --background --python blender/house.py [-- view ...]
-Views: hall living unit bathroom kitchen bedroom drawer (default: all)
+Views: hall living unit bathroom toilet kitchen bedroom drawer (default: all)
 Every object is parented to an empty named room_<name>. The bedroom door hangs
 from the empty door_bedroom, placed on its hinge, so the web app can open it.
 The nightstand drawer hangs from drawer_notes: move it 0.31 m out to open it.
@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,6 +88,80 @@ M = {
 
 glass = next(n for n in M["glass"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 glass.inputs["Alpha"].default_value = 0.25
+
+
+# ---------- textures ----------
+# Painted here and saved as JPEG next to the model. Both repeat seamlessly; PATTERNS
+# says how many metres each one covers (see the box projection before the export).
+PATTERNS = {"gotele": 0.5, "speckled": 0.66}
+rng = np.random.default_rng(7)
+
+
+def save_image(name, rgb):
+    """rgb: array of rows from bottom to top, values 0..1."""
+    h, w, _ = rgb.shape
+    image = bpy.data.images.new(name, w, h)
+    image.pixels.foreach_set(np.dstack([rgb, np.ones((h, w))]).astype(np.float32).ravel())
+    path = GLB.parent / f"{name}.jpg"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.filepath_raw, image.file_format = str(path), "JPEG"
+    image.save(quality=88)
+    bpy.data.images.remove(image)
+    return bpy.data.images.load(str(path))
+
+
+def paint_gotele(size=512):
+    """Normal map of drops of paint: smooth noise, flattened below a threshold."""
+    f = np.fft.fftfreq(size) * size
+    radius = np.hypot(*np.meshgrid(f, f))
+    noise = np.fft.ifft2(np.fft.fft2(rng.normal(size=(size, size))) * np.exp(-((radius - 20) / 14) ** 2)).real
+    drops = np.clip((noise / noise.std() - 0.55) / 1.5, 0, 1)
+    drops = drops * drops * (3 - 2 * drops)
+    slope = 2.2
+    dx = (np.roll(drops, -1, 1) - np.roll(drops, 1, 1)) * slope
+    dy = (np.roll(drops, -1, 0) - np.roll(drops, 1, 0)) * slope
+    n = np.dstack([-dx, -dy, np.ones_like(dx)])
+    return n / np.linalg.norm(n, axis=2, keepdims=True) * 0.5 + 0.5
+
+
+def paint_speckled(size=768):
+    """2 x 2 white terrazzo tiles with chips of coloured stone and thin joints."""
+    img = np.full((size, size, 3), (0.93, 0.915, 0.88))
+    chips = [(0.62, 0.58, 0.52), (0.75, 0.55, 0.36), (0.55, 0.27, 0.2), (0.25, 0.24, 0.24),
+             (0.42, 0.5, 0.42), (0.8, 0.7, 0.5), (0.98, 0.97, 0.95)]
+    yy, xx = np.mgrid[-14:15, -14:15]
+    for _ in range(1900):
+        r = min(1.6 + rng.exponential(2.2), 10)
+        inside = np.ones(xx.shape, bool)
+        for a in np.sort(rng.uniform(0, 2 * np.pi, 6)):    # a stone is cut by random lines
+            inside &= xx * np.cos(a) + yy * np.sin(a) < r * rng.uniform(0.6, 1.1)
+        inside &= np.hypot(xx, yy) < r * 1.3
+        rows = (yy[inside] + rng.integers(size)) % size
+        cols = (xx[inside] + rng.integers(size)) % size
+        img[rows, cols] = np.array(chips[rng.integers(len(chips))]) + rng.normal(0, 0.03)
+    for joint in (0, size // 2):
+        img[joint:joint + 2] = img[:, joint:joint + 2] = (0.66, 0.63, 0.58)
+    return np.clip(img, 0, 1)
+
+
+def add_texture(mat, image, socket):
+    tree = M[mat].node_tree
+    b = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    if socket == "Normal":
+        image.colorspace_settings.name = "Non-Color"
+        bump = tree.nodes.new("ShaderNodeNormalMap")
+        tree.links.new(tex.outputs["Color"], bump.inputs["Color"])
+        tree.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    else:
+        tree.links.new(tex.outputs["Color"], b.inputs[socket])
+
+
+M["gotele"] = material("gotele", "FAF8F4", 0.85, emit=0.16)
+add_texture("gotele", save_image("gotele", paint_gotele()), "Normal")
+M["speckled"] = material("speckled", "FFFFFF", 0.3)
+add_texture("speckled", save_image("speckled", paint_speckled()), "Base Color")
 
 room = None
 
@@ -274,7 +349,9 @@ def light(name, kind, loc, energy, color, size, target=None):
 #   TV wall unit on the living room's left wall (y = -2), with the bathroom door
 #   bedroom behind the opposite wall (y = 2), balcony on the same facade
 #   kitchen across the hall, slightly further in, leading to the patio (+x)
+#   bathroom through the door beside the TV wall: long, with the bathtub at the end
 H, DOOR = 2.5, 2.0
+BX0, BX1, BY = -2.1, 0.0, -5.5     # bathroom: window wall, washbasin wall and far wall
 
 
 def wall_x(y, x0, x1, h, z=0.0):
@@ -333,8 +410,10 @@ def doorway(axis, at, c, width=0.9, frame="dark"):
     box("door_casing", x, y, DOOR - 0.06, sx, sy, 0.07, frame, 0.01)
 
 
-def ceiling(x0, x1, y0, y1, lamp):
+def ceiling(x0, x1, y0, y1, lamp=None):
     box("ceiling", (x0 + x1) / 2, (y0 + y1) / 2, H, x1 - x0, y1 - y0, 0.1, "white", 0)
+    if not lamp:
+        return
     cyl("pendant_cable", *lamp, H - 0.3, 0.008, 0.3, "iron", bevel=0)
     cyl("pendant", *lamp, H - 0.48, 0.19, 0.2, "lamp", 0.08)
 
@@ -343,7 +422,7 @@ def ceiling(x0, x1, y0, y1, lamp):
 begin("shell", (0, 0))
 slab(-6.1, -1, -2, 2)
 slab(-6.1, -1, 2, 5.7)
-slab(-4.5, -1, -5, -2)
+slab(BX0 - T, BX1 + T, BY - T, -2)
 slab(-1, 0.6, -2.1, 2.1)
 slab(0.6, 5.8, -1.7, 2.1)
 for y0, y1 in ((-2.06, -0.75), (0.75, 3.05), (4.55, 5.66)):   # facade
@@ -361,9 +440,6 @@ wall_x(2, -4.85, -1.06, H)
 wall_x(2, -0.94, 4.06, H)
 doorway("x", 2, -5.3, 0.9, None)
 wall_x(5.6, -6, -0.94, H)                      # bedroom
-wall_x(-4.95, -4.5, -0.94, H)                  # bathroom
-wall_y(-4.45, -4.89, -2.06, H)
-wall_y(-1, -4.89, -2.06, H)
 wall_x(-2, 0.25, 0.66, H)                      # front door
 wall_x(-2, -0.65, 0.25, H - DOOR, DOOR)
 wall_y(0.6, -1.94, 0.4, H)                     # hall to kitchen
@@ -378,7 +454,7 @@ wall_x(2, 4.06, 5.8, 1.7)
 wall_y(5.8, -1.71, 2.06, 1.7)
 ceiling(-6.1, -0.94, -2.06, 2, (-3, -0.1))
 ceiling(-6.1, -0.94, 2, 5.66, (-3.5, 3.4))
-ceiling(-4.5, -0.94, -5, -2.06, (-2.6, -3.5))
+ceiling(BX0 - T, BX1 + T, BY - T, -2.06)
 ceiling(-0.94, 0.6, -2.06, 2.06, (-0.2, 0.2))
 ceiling(0.6, 4.06, -1.7, 2.06, (2.4, 0.2))
 
@@ -759,40 +835,118 @@ for i in range(3):
         ball("dresser_knob", -2.6 + s * 0.28, 2.58, 0.205 + i * 0.24, 0.02, "brass")
 
 # ---------- bathroom ----------
-begin("bathroom", (-2.7, -3.5))
-floor(-4.4, -1, -4.9, -2, 0.34, 0.34, ("tile_a", "tile_b"), True)
-box("tub", -3.55, -4.45, 0.04, 1.55, 0.75, 0.52, "white", 0.11)
-box("tub_water", -3.55, -4.45, 0.545, 1.32, 0.52, 0.025, "water", 0.01)
-cyl("tub_tap", -4.2, -4.8, 0.5, 0.018, 0.3, "metal", bevel=0)
-box("tub_spout", -4.2, -4.72, 0.78, 0.03, 0.18, 0.03, "metal", 0.01)
-ball("duck", -3.3, -4.4, 0.62, 0.06, "mustard", (1.2, 0.9, 0.8))
-ball("duck_head", -3.25, -4.4, 0.69, 0.036, "mustard")
-cyl("basin_column", -1.35, -4.62, 0, 0.1, 0.7, "white", 0.08)
-box("basin", -1.35, -4.6, 0.7, 0.6, 0.46, 0.15, "white", 0.06)
-box("basin_water", -1.35, -4.57, 0.845, 0.4, 0.28, 0.012, "tile_b", 0.005)
-cyl("basin_tap", -1.35, -4.79, 0.84, 0.015, 0.16, "metal", bevel=0)
-for n, r, h, m in (("mirror_frame", 0.32, 0.04, "dark"), ("mirror", 0.285, 0.05, "mirror")):
-    o = cyl(n, -1.35, 0, 0, r, h, m, bevel=0)
-    o.location, o.rotation_euler.x = (-1.35, -4.87, 1.5), math.radians(90)
-box("toilet_tank", -1.98, -4.77, 0.36, 0.42, 0.18, 0.4, "white", 0.04)
-box("toilet_base", -1.98, -4.5, 0, 0.25, 0.4, 0.34, "white", 0.07)
-cyl("toilet_seat", -1.98, -4.42, 0.33, 0.2, 0.07, "white", bevel=0.03)
-# project roll on a standing holder, beside the toilet and facing whoever sits.
+# Entering from the living room: washbasin and toilet on the left wall, window on the
+# right, bathtub across the far end, paper on the wall of the door.
+begin("bathroom", ((BX0 + BX1) / 2, -3.8))
+BW, BC, BIN = BX1 - BX0, (BX0 + BX1) / 2, -2.18    # width, centre, inner face of the door wall
+box("floor", BC, (BY - 2) / 2, -0.02, BW, -2 - BY, 0.02, "speckled", 0)
+
+
+def bath_wall(x0, x1, y0, y1, z0=0.0, z1=H):
+    box("wall", (x0 + x1) / 2, (y0 + y1) / 2, z0, x1 - x0, y1 - y0, z1 - z0, "gotele", 0)
+
+
+WY, WZ0, WZ1, WW = -3.75, 1.25, 1.9, 0.6           # window: centre, bottom, top, width
+bath_wall(BX1, BX1 + T, BY - T, -2.06)
+bath_wall(BX0 - T, BX1 + T, BY - T, BY)
+bath_wall(-1.2, BX1, BIN, -2.06)
+bath_wall(BX0, -1.2, -2.075, -2.06, DOOR)
+bath_wall(BX0 - T, BX0, BY - T, WY - WW / 2)
+bath_wall(BX0 - T, BX0, WY + WW / 2, -2.06)
+bath_wall(BX0 - T, BX0, WY - WW / 2, WY + WW / 2, 0, WZ0)
+bath_wall(BX0 - T, BX0, WY - WW / 2, WY + WW / 2, WZ1, H)
+
+# small window, framed in the same wood as the doors
+wx = BX0 - 0.03
+for s in (-1, 1):
+    box("window_frame", wx, WY + s * (WW / 2 - 0.025), WZ0, 0.1, 0.05, WZ1 - WZ0, "dark", 0.008)
+for z in (WZ0, WZ1 - 0.05):
+    box("window_frame", wx, WY, z, 0.1, WW, 0.05, "dark", 0.008)
+box("window_bar", wx, WY, WZ0, 0.05, 0.035, WZ1 - WZ0, "dark", 0.006)
+box("window_glass", wx, WY, WZ0, 0.01, WW - 0.06, WZ1 - WZ0, "glass", 0)
+box("window_sill", BX0 + 0.03, WY, WZ0 - 0.03, 0.14, WW + 0.08, 0.03, "white", 0.008)
+ball("window_knob", BX0 + 0.03, WY + 0.035, (WZ0 + WZ1) / 2, 0.014, "brass")
+
+# door, open against the window wall: dark wood with glass in the middle
+dx, d0, d1 = BX0 + 0.05, -2.92, -2.1
+for y in (d0 + 0.05, d1 - 0.05):
+    box("door_stile", dx, y, 0.01, 0.04, 0.1, DOOR - 0.08, "dark", 0.006)
+for z, h in ((0.01, 0.2), (0.82, 0.12), (DOOR - 0.19, 0.12)):
+    box("door_rail", dx, (d0 + d1) / 2, z, 0.04, d1 - d0 - 0.1, h, "dark", 0.006)
+box("door_panel", dx, (d0 + d1) / 2, 0.2, 0.022, d1 - d0 - 0.18, 0.63, "dark", 0.006)
+box("door_glass", dx, (d0 + d1) / 2, 0.93, 0.01, d1 - d0 - 0.18, DOOR - 1.11, "glass", 0)
+ball("door_knob", dx + 0.045, d0 + 0.05, 1.0, 0.026, "brass")
+
+# bathtub from wall to wall
+ty = BY + 0.38
+box("tub", BC, ty, 0, BW, 0.76, 0.56, "white", 0.06)
+box("tub_water", BC, ty, 0.552, BW - 0.26, 0.52, 0.018, "water", 0.008)
+cyl("tub_tap", BX1 - 0.07, ty, 0.55, 0.018, 0.26, "metal", bevel=0)
+box("tub_spout", BX1 - 0.14, ty, 0.78, 0.18, 0.03, 0.03, "metal", 0.01)
+ball("duck", -0.75, ty + 0.05, 0.615, 0.06, "mustard", (1.2, 0.9, 0.8))
+ball("duck_head", -0.8, ty + 0.05, 0.685, 0.036, "mustard")
+box("bath_mat", BC, ty + 0.72, 0, 0.9, 0.45, 0.025, "mustard", 0.01)
+
+# washbasin in the middle of the left wall
+sy = WY
+cyl("basin_column", -0.24, sy, 0, 0.1, 0.72, "white", 0.08)
+o = cyl("basin", -0.27, sy, 0.7, 0.25, 0.15, "white", 0.3, bevel=0.03)
+o.scale = (0.9, 1.15, 1)
+o = cyl("basin_water", -0.3, sy, 0.846, 0.18, 0.008, "tile_b", bevel=0)
+o.scale = (0.9, 1.25, 1)
+cyl("basin_tap", -0.07, sy, 0.84, 0.015, 0.14, "metal", bevel=0)
+box("basin_spout", -0.12, sy, 0.96, 0.12, 0.024, 0.024, "metal", 0.008)
+box("soap", -0.12, sy + 0.2, 0.85, 0.05, 0.08, 0.025, "coral", 0.01)
+
+# mirror cabinet: two mirrors closed, the third open on the colognes, and its own light
+c0, c1, cz, ch, cd = sy - 0.4, sy + 0.4, 1.28, 0.56, 0.15
+part = (c1 - c0) / 3
+box("cabinet_back", -0.01, sy, cz, 0.02, c1 - c0, ch, "white", 0)
+for z in (cz, cz + ch - 0.02):
+    box("cabinet_board", -cd / 2, sy, z, cd, c1 - c0, 0.02, "white", 0.004)
+for z in (cz + 0.2, cz + 0.38):
+    box("cabinet_shelf", -cd / 2, c0 + part / 2, z, cd - 0.02, part, 0.012, "white", 0)
+for y in (c0 + 0.01, c0 + part, c1 - 0.01):
+    box("cabinet_side", -cd / 2, y, cz, cd, 0.02, ch, "white", 0.004)
+for i in (1, 2):
+    y = c0 + part * (i + 0.5)
+    box("cabinet_door", -cd - 0.008, y, cz, 0.016, part - 0.004, ch, "white", 0.004)
+# one single mirror over both doors, with the joint on top: the web app makes it reflect
+box("mirror", -cd - 0.018, sy + part / 2, cz + 0.015, 0.004, part * 2 - 0.03, ch - 0.03, "mirror", 0)
+box("cabinet_joint", -cd - 0.022, sy + part / 2, cz, 0.008, 0.022, ch, "white", 0)
+swing = math.radians(12)                            # the open leaf hangs from the far end
+lx, ly = -cd - part / 2 * math.cos(swing), c0 - part / 2 * math.sin(swing)
+box("cabinet_door", lx, ly, cz, part, 0.016, ch, "white", 0.004, swing)
+box("cabinet_light_base", -0.05, sy, cz + ch, 0.1, 0.62, 0.03, "white", 0.008)
+box("cabinet_light", -0.07, sy, cz + ch + 0.03, 0.07, 0.56, 0.055, "lamp", 0.02)
+shelf_y = c0 + part / 2
+for y, z, r, h, m, cap in ((-0.07, 0.02, 0.026, 0.11, "mustard", "brass"), (0.0, 0.02, 0.022, 0.13, "sage", "white"),
+                           (0.07, 0.02, 0.028, 0.09, "teal2", "metal"), (-0.06, 0.212, 0.024, 0.1, "flower", "brass"),
+                           (0.05, 0.212, 0.03, 0.08, "sepia", "dark"), (-0.05, 0.392, 0.03, 0.07, "white", "coral"),
+                           (0.05, 0.392, 0.022, 0.09, "water", "metal")):
+    cyl("cologne", -0.085, shelf_y + y, cz + z, r, h, m, bevel=0.006)
+    cyl("cologne_cap", -0.085, shelf_y + y, cz + z + h, r * 0.5, 0.025, cap, bevel=0)
+
+# toilet beside the door, with its back to the left wall
+wy = -2.85
+box("toilet_tank", -0.12, wy, 0.36, 0.18, 0.42, 0.4, "white", 0.04)
+box("toilet_base", -0.39, wy, 0, 0.4, 0.25, 0.34, "white", 0.07)
+cyl("toilet_seat", -0.47, wy, 0.33, 0.2, 0.07, "white", bevel=0.03)
+# project roll on the wall of the door, within reach of whoever sits.
 # The web app (src/lib/paperRoll.ts) hangs the paper from paper_roll.
-px, py, pz, pr = -2.6, -4.3, 0.95, 0.1
-cyl("roll_stand_foot", px, py + 0.15, 0, 0.1, 0.02, "metal", bevel=0.006)
-cyl("roll_stand_pole", px, py + 0.15, 0.02, 0.011, pz + 0.05, "metal", bevel=0)
-ball("roll_stand_tip", px, py + 0.15, pz + 0.075, 0.018, "metal")
-for n, r, w, m in (("paper_roll", pr, 0.2, "white"), ("roll_core", 0.022, 0.205, "wood"), ("roll_stand_arm", 0.009, 0.3, "metal")):
-    o = cyl(n, px, 0, 0, r, w, m, bevel=0)
-    o.location, o.rotation_euler.x = (px, py + (0.03 if n == "roll_stand_arm" else 0), pz), math.radians(90)
+px, py, pz, pr = -0.74, BIN - 0.13, 0.95, 0.1
+for n, r, w, m in (("paper_roll", pr, 0.2, "white"), ("roll_core", 0.022, 0.205, "wood"), ("roll_bar", 0.009, 0.27, "metal")):
+    o = cyl(n, px, py, 0, r, w, m, bevel=0)
+    o.location, o.rotation_euler.y = (px, py, pz), math.radians(90)
     o.data.polygons.foreach_set("use_smooth", [len(q.vertices) == 4 for q in o.data.polygons])
-box("bath_mat", -3.4, -3.75, 0, 0.9, 0.45, 0.025, "mustard", 0.01)
+for s in (-1, 1):
+    box("roll_arm", px + s * 0.13, (py + BIN) / 2, pz - 0.012, 0.014, BIN - py + 0.02, 0.024, "metal", 0.004)
+    box("roll_plate", px + s * 0.13, BIN - 0.005, pz - 0.035, 0.05, 0.012, 0.07, "metal", 0.004)
 
 # ---------- merge static geometry ----------
 # One mesh per room keeps draw calls low; anything the web app animates,
 # hides or makes clickable stays separate.
-INTERACTIVE = ("_me", "_paper_", "_stack_", "_front_door", "_tv_screen", "_radio", "_family_", "_note_")
+INTERACTIVE = ("_me", "_paper_", "_stack_", "_front_door", "_tv_screen", "_radio", "_family_", "_note_", "_mirror")
 deps = bpy.context.evaluated_depsgraph_get()
 for r in [o for o in scene.objects if o.name.startswith("room_")]:
     static = [o for o in r.children if o.type == "MESH" and not any(k in o.name for k in INTERACTIVE)]
@@ -806,6 +960,20 @@ for r in [o for o in scene.objects if o.name.startswith("room_")]:
             bpy.ops.object.join()
     if static:
         static[0].name = f"{r.name[5:]}_static"
+        # patterned materials: lay the texture in metres, facing each wall or floor
+        mesh, world = static[0].data, static[0].matrix_world
+        sizes = [PATTERNS.get(m.name) if m else None for m in mesh.materials]
+        if any(sizes):
+            uv = (mesh.uv_layers.active or mesh.uv_layers.new()).data
+            for face in mesh.polygons:
+                metres = sizes[face.material_index]
+                if not metres:
+                    continue
+                axis = max(range(3), key=lambda k: abs(face.normal[k]))
+                u, v = ((1, 2), (0, 2), (0, 1))[axis]
+                for i in face.loop_indices:
+                    at = world @ mesh.vertices[mesh.loops[i].vertex_index].co
+                    uv[i].uv = (at[u] / metres, at[v] / metres)
 
 # ---------- export (geometry only) ----------
 GLB.parent.mkdir(parents=True, exist_ok=True)
@@ -816,7 +984,7 @@ bpy.ops.export_scene.gltf(filepath=str(GLB), export_format="GLB", export_apply=T
 # Must stay clear of furniture: checked below for a body 0.4 m wide.
 ROUTES = {
     "living": [(-0.2, -1.1), (-0.6, -0.78), (-1.5, -0.78), (-2.2, -0.35)],
-    "bathroom": [(-0.2, -1.1), (-0.6, -0.78), (-1.35, -0.85), (-1.62, -1.4), (-1.62, -2.3), (-1.9, -2.7)],
+    "bathroom": [(-0.2, -1.1), (-0.6, -0.78), (-1.35, -0.85), (-1.62, -1.4), (-1.62, -2.4), (-1.55, -3.3), (-1.6, -4.25)],
     "kitchen": [(-0.2, -1.1), (-0.2, 0.5), (0.1, 0.82), (1.0, 0.82), (2.1, 0.45)],
     "bedroom": [(-0.2, -1.1), (-0.6, -0.78), (-1.5, -0.78), (-2.6, 0.2), (-3.9, 0.55), (-4.55, 1.25),
                 (-5.2, 1.6), (-5.2, 2.4), (-4.2, 2.85), (-3.5, 3.6)],
@@ -844,7 +1012,7 @@ bg.inputs[0].default_value = (0.55, 0.75, 1, 1)
 bg.inputs[1].default_value = 1.2
 light("sun", "SUN", (0, 0, 5), 9, (1, 0.84, 0.62), 0.03)
 bpy.data.objects["sun"].rotation_euler = Vector((5, 0.4, -2.6)).to_track_quat("-Z", "Y").to_euler()
-for name, x, y, energy in (("living", -3, -0.1, 14), ("bedroom", -3.5, 3.4, 45), ("bathroom", -2.6, -3.5, 55),
+for name, x, y, energy in (("living", -3, -0.1, 14), ("bedroom", -3.5, 3.4, 45), ("bathroom", -0.45, -3.75, 30),
                            ("hall", -0.2, 0.2, 35), ("kitchen", 2.4, 0.2, 55)):
     light(f"lamp_{name}", "POINT", (x, y, 1.95), energy, (1, 0.86, 0.68), 0.18)
 begin("render_only", (0, 0))
@@ -878,7 +1046,8 @@ for name, eye, target in (
     ("hall", (-0.2, -1.75, 1.55), (-0.25, 1.9, 1.25)),
     ("living", (-1.3, -0.35, 1.5), (-5.1, 0.1, 1.0)),
     ("unit", (-3.75, 0.75, 1.4), (-3.88, -1.9, 1.1)),
-    ("bathroom", (-1.75, -2.35, 1.55), (-2.3, -4.4, 0.7)),
+    ("bathroom", (-1.45, -2.5, 1.55), (-1.15, -4.6, 0.95)),
+    ("toilet", (-1.75, -4.3, 1.5), (-0.6, -2.5, 0.7)),
     ("kitchen", (1.75, 0.65, 1.55), (2.85, -1.5, 1.25)),
     ("bedroom", (-3.5, 3.4, 1.55), (-3.5, 5.0, 0.55)),
     ("drawer", (-3.62, 4.48, 1.0), (-3.51, 4.88, 0.36)),
