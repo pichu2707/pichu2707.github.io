@@ -144,7 +144,7 @@ export function createPaperRoll(scene: THREE.Scene, camera: THREE.Camera, roll: 
 			const title = dialogs[current]?.dataset.title;
 			if (button && title && button.dataset.title !== title) {
 				button.dataset.title = title;
-				button.textContent = `Cortar: ${title}`;
+				button.textContent = `${button.dataset.cut}: ${title}`;
 			}
 		} else {
 			const speed = instant ? Infinity : closing ? 2.5 : 1.3;

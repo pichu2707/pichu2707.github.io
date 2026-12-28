@@ -1,54 +1,96 @@
 ---
 import Tv from './Tv.astro';
+import { translate } from '../i18n';
+
+const t = translate(Astro.currentLocale, {
+	es: { title: 'Quién soy', sit: 'Siéntate a ver la tele', standUp: 'Levantarse' },
+	en: { title: 'About me', sit: 'Sit down and watch TV', standUp: 'Stand up' },
+});
 ---
 
 <section id="sobre-mi">
 	<a class="sit" href="#tele">
-		Siéntate a ver la tele
+		{t.sit}
 	</a>
 </section>
 
-<Tv id="tele" title="Quién soy" page={100}>
-	<p>
-		Soy Javi Lázaro, desarrollador de software y consultor de IA y automatización con base en el
-		País Vasco. Me interesa el punto donde confluyen sistemas fiables, pipelines de datos y agentes
-		útiles en producción—no demos aisladas.
-	</p>
-	<ol>
-		<li>
-			<strong>Backend &amp; Sistemas:</strong> Python (FastAPI, Django, Polars, Celery), Rust y
-			bases de datos como PostgreSQL y TimescaleDB sobre Linux y Docker.
-		</li>
-		<li>
-			<strong>IA Aplicada &amp; MCP:</strong> Sistemas multi-agente, integración MCP, inferencia
-			local (Ollama, llama.cpp) y control de latencia y costes.
-		</li>
-		<li>
-			<strong>Datos en planta y negocio:</strong> Telemetría industrial en tiempo real (PLCs, MQTT,
-			LoRa) y automatización orientada a operaciones.
-		</li>
-	</ol>
+<Tv id="tele" title={t.title} page={100}>
+	{Astro.currentLocale === 'en' ? (
+		<Fragment>
+			<p>
+				I'm Javi Lázaro, a software developer and AI and automation consultant based in the Basque
+				Country. I'm interested in the point where reliable systems, data pipelines and genuinely
+				useful production agents meet, not isolated demos.
+			</p>
+			<ol>
+				<li>
+					<strong>Backend &amp; Systems:</strong> Python (FastAPI, Django, Polars, Celery), Rust and
+					databases such as PostgreSQL and TimescaleDB on Linux and Docker.
+				</li>
+				<li>
+					<strong>Applied AI &amp; MCP:</strong> Multi-agent systems, MCP integration, local
+					inference (Ollama, llama.cpp) and control of latency and costs.
+				</li>
+				<li>
+					<strong>Plant and business data:</strong> Real-time industrial telemetry (PLCs, MQTT,
+					LoRa) and automation focused on operations.
+				</li>
+			</ol>
 
-	<p>
-		Combino ingeniería con consultoría en{' '}
-		<a href="https://arriakamarketing.com">Arriaka Marketing</a>, desarrollo proyectos open source
-		como <strong>lazarobox-shell</strong> (workspace multi-agente en Rust),{' '}
-		<strong>OxideGate</strong> (medición de consumo de tokens) y <strong>mcp-savings</strong>
-		(optimización de conexiones MCP), y curso Ingeniería de Tecnologías de la Información en la
-		UNED. Si buscas rigor técnico, eficiencia de recursos y criterio arquitectónico, hablamos.
-	</p>
+			<p>
+				I combine engineering with consulting at{' '}
+				<a href="https://arriakamarketing.com">Arriaka Marketing</a>, build open source projects
+				such as <strong>lazarobox-shell</strong> (multi-agent workspace in Rust),{' '}
+				<strong>OxideGate</strong> (token usage measurement) and <strong>mcp-savings</strong>{' '}
+				(optimisation of MCP connections), and study Information Technology Engineering at UNED. If
+				you are looking for technical rigour, efficient use of resources and sound architecture,
+				let's talk.
+			</p>
+		</Fragment>
+	) : (
+		<Fragment>
+			<p>
+				Soy Javi Lázaro, desarrollador de software y consultor de IA y automatización con base en el
+				País Vasco. Me interesa el punto donde confluyen sistemas fiables, pipelines de datos y
+				agentes útiles en producción—no demos aisladas.
+			</p>
+			<ol>
+				<li>
+					<strong>Backend &amp; Sistemas:</strong> Python (FastAPI, Django, Polars, Celery), Rust y
+					bases de datos como PostgreSQL y TimescaleDB sobre Linux y Docker.
+				</li>
+				<li>
+					<strong>IA Aplicada &amp; MCP:</strong> Sistemas multi-agente, integración MCP, inferencia
+					local (Ollama, llama.cpp) y control de latencia y costes.
+				</li>
+				<li>
+					<strong>Datos en planta y negocio:</strong> Telemetría industrial en tiempo real (PLCs,
+					MQTT, LoRa) y automatización orientada a operaciones.
+				</li>
+			</ol>
+
+			<p>
+				Combino ingeniería con consultoría en{' '}
+				<a href="https://arriakamarketing.com">Arriaka Marketing</a>, desarrollo proyectos open
+				source como <strong>lazarobox-shell</strong> (workspace multi-agente en Rust),{' '}
+				<strong>OxideGate</strong> (medición de consumo de tokens) y <strong>mcp-savings </strong>
+				(optimización de conexiones MCP), y curso Ingeniería de Tecnologías de la Información en la
+				UNED. Si buscas rigor técnico, eficiencia de recursos y criterio arquitectónico, hablamos.
+			</p>
+		</Fragment>
+	)}
 
 	<a slot="keys" href="https://github.com/pichu2707">
 		GitHub
 	</a>
-	<a slot="keys" href="#proyectos">
-		Proyectos
+	<a slot="keys" href="mailto:hola@javilazaro.es">
+		Email
 	</a>
-	<a slot="keys" href="#stack">
-		Stack
+	<a slot="keys" href="https://www.javilazaro.es">
+		Web
 	</a>
 	<a slot="keys" href="#sobre-mi">
-		Levantarse
+		{t.standUp}
 	</a>
 </Tv>
 

@@ -4,4 +4,5 @@ import { defineConfig } from 'astro/config';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://pichu2707.github.io',
+	i18n: { defaultLocale: 'es', locales: ['es', 'en'] },
 });

@@ -1,18 +1,37 @@
 ---
+import { translate } from '../i18n';
+
+const t = translate(Astro.currentLocale, {
+	es: {
+		rooms: 'Habitaciones',
+		home: 'Entrada',
+		about: 'Quién soy',
+		projects: 'Proyectos',
+		learning: 'Aprendiendo',
+	},
+	en: {
+		rooms: 'Rooms',
+		home: 'Entrance',
+		about: 'About me',
+		projects: 'Projects',
+		learning: 'Learning',
+	},
+});
+
 // Los enlaces del menú. Cada id debe coincidir con el de una <section> de la página
 // y con una clave de `rooms`, más abajo.
 const links = [
-	{ id: 'inicio', label: 'Entrada' },
-	{ id: 'sobre-mi', label: 'Quién soy' },
-	{ id: 'proyectos', label: 'Proyectos' },
+	{ id: 'inicio', label: t.home },
+	{ id: 'sobre-mi', label: t.about },
+	{ id: 'proyectos', label: t.projects },
 	{ id: 'stack', label: 'Stack' },
-	{ id: 'aprendiendo', label: 'Aprendiendo' },
+	{ id: 'aprendiendo', label: t.learning },
 ];
 ---
 
 <canvas id="scene" aria-hidden="true"></canvas>
 
-<nav class="rooms" aria-label="Habitaciones">
+<nav class="rooms" aria-label={t.rooms}>
 	{links.map(({ id, label }) => (
 		<a href={`#${id}`}>{label}</a>
 	))}
@@ -375,7 +394,7 @@ const links = [
 	step(0);
 	turnTo(1);
 	root.dataset.scene = 'ready'; // el CSS ya puede contar con la casa
-	// Al colocarse el texto sobre la tele, la página encoge: volvemos a nuestra sección
+	// Al cargar la casa la página encoge: si venimos directos al rollo, volvemos a su inicio
 	if (currentRoom()) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
 	let last = 0;

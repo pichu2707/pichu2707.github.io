@@ -10,8 +10,14 @@ import TestCard from '../components/TestCard.astro';
 			<TestCard slot="card">
 				<h1>Error 404</h1>
 				<p>Aquí no hay emisión</p>
+				<p lang="en">Nothing on this channel</p>
 				<!-- Con la barra delante, para que lleve a la casa desde cualquier dirección -->
-				<a href="/">Volver a casa</a>
+				<nav>
+					<a href="/">Volver a casa</a>
+					<a href="/en/" lang="en">
+						Go home
+					</a>
+				</nav>
 			</TestCard>
 		</Tv>
 	</main>
@@ -43,6 +49,12 @@ import TestCard from '../components/TestCard.astro';
 		font-size: 1.7em;
 	}
 
+	nav {
+		display: flex;
+		justify-content: center;
+		gap: 1.2em;
+	}
+
 	a {
 		color: #0ff;
 	}
@@ -50,7 +62,7 @@ import TestCard from '../components/TestCard.astro';
 	/* El mueble plateado de la tele */
 	main :global(.tv) {
 		box-sizing: border-box;
-		width: min(46rem, 100vw - 2rem);
+		width: min(46rem, 100vw - 2rem, (100vh - 7rem) * 4 / 3); /* que quepa también en horizontal */
 		padding: 1.2rem 1.2rem 3rem;
 		border-radius: 1.2rem;
 		background: linear-gradient(#c9ccd1, #8f939a);

@@ -1,5 +1,23 @@
 ---
 import '@fontsource/caveat/700.css';
+import { translate } from '../i18n';
+
+const t = translate(Astro.currentLocale, {
+	es: {
+		title: 'Aprendiendo',
+		open: 'Abre el cajón',
+		close: 'Cerrar el cajón',
+		rust: 'Ejercicios de Rust',
+		python: 'Python ofensivo',
+	},
+	en: {
+		title: 'Learning',
+		open: 'Open the drawer',
+		close: 'Close the drawer',
+		rust: 'Rust exercises',
+		python: 'Offensive Python',
+	},
+});
 
 const notes = [
 	{ title: 'TFM', url: 'https://github.com/pichu2707/TFM' },
@@ -7,20 +25,20 @@ const notes = [
 		title: 'TensorFlow vs JAX',
 		url: 'https://www.javilazaro.es/analytics/analisis-rendimiento-meridian/',
 	},
-	{ title: 'Ejercicios de Rust', url: 'https://www.javilazaro.es/ejercicios/rust/' },
-	{ title: 'Python ofensivo', url: 'https://github.com/pichu2707/python-hacking' },
+	{ title: t.rust, url: 'https://www.javilazaro.es/ejercicios/rust/' },
+	{ title: t.python, url: 'https://github.com/pichu2707/python-hacking' },
 ];
 ---
 
 <section id="aprendiendo">
 	<a class="open" href="#cajon">
-		Abre el cajón
+		{t.open}
 	</a>
 </section>
 
 <section id="cajon">
 	<article>
-		<h2>Aprendiendo</h2>
+		<h2>{t.title}</h2>
 		<ul>
 			{notes.map(({ title, url }) => (
 				<li>
@@ -28,7 +46,7 @@ const notes = [
 				</li>
 			))}
 		</ul>
-		<a href="#aprendiendo">Cerrar el cajón</a>
+		<a href="#aprendiendo">{t.close}</a>
 	</article>
 </section>
 
@@ -37,7 +55,7 @@ const notes = [
 		min-height: 100vh;
 		box-sizing: border-box;
 		display: grid;
-		place-content: end center;
+		place-content: safe end center; /* `safe`: si no cabe, no se corta por arriba */
 		padding: 1rem 1rem 9rem;
 	}
 
@@ -110,7 +128,7 @@ const notes = [
 	/* En pantallas anchas, la lista va a la derecha del cajón */
 	@media (min-width: 60rem) {
 		#cajon {
-			place-content: center end;
+			place-content: safe center end;
 			padding-right: 6vw;
 		}
 	}

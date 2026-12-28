@@ -1,0 +1,108 @@
+---
+// La página principal, compartida por / y /en/. Lo que cambia es Astro.currentLocale.
+import { getAbsoluteLocaleUrl, getRelativeLocaleUrl } from 'astro:i18n';
+import { translate } from '../i18n';
+import Layout from '../layout/Layout.astro';
+import Scene from './Scene.astro';
+import About from './About.astro';
+import Projects from './Projects.astro';
+import Stack from './Stack.astro';
+import Learning from './Learning.astro';
+
+const t = translate(Astro.currentLocale, {
+	es: {
+		description: 'Desarrollador de software y consultor de IA',
+		other: 'en',
+		switchTo: 'English',
+	},
+	en: { description: 'Software developer and AI consultant', other: 'es', switchTo: 'Español' },
+});
+---
+
+<Layout title="Javi Lázaro" description={t.description}>
+	<Fragment slot="head">
+		<link rel="alternate" hreflang="es" href={getAbsoluteLocaleUrl('es')} />
+		<link rel="alternate" hreflang="en" href={getAbsoluteLocaleUrl('en')} />
+		<link rel="alternate" hreflang="x-default" href={getAbsoluteLocaleUrl('es')} />
+	</Fragment>
+
+	<Scene />
+	<a class="language" href={getRelativeLocaleUrl(t.other)} hreflang={t.other} lang={t.other}>
+		{t.switchTo}
+	</a>
+	<main>
+		<section id="inicio">
+			<h1>Javi Lázaro</h1>
+		</section>
+		<About />
+		<Projects />
+		<Stack />
+		<Learning />
+	</main>
+</Layout>
+
+<script>
+	// Al cambiar de idioma seguimos en la misma habitación
+	const link = document.querySelector<HTMLAnchorElement>('.language')!;
+	link.addEventListener('click', () => (link.hash = location.hash));
+</script>
+
+<style>
+	#inicio {
+		min-height: 100vh;
+	}
+
+	/* Con la casa cargada, cada sección es una capa fija que solo se ve en su habitación:
+	   así no hay página que desplazar. La excepción es el rollo, donde el scroll tira del
+	   papel. Si la casa no llega a cargar, todo queda como una página normal */
+	:global([data-scene]) {
+		scrollbar-width: none;
+	}
+
+	:global([data-scene] main > section:not(#rollo, .tv)) {
+		position: fixed;
+		inset: 0;
+		min-height: 0;
+		overflow-y: auto;
+		visibility: hidden;
+	}
+
+	:global(html[data-room='stack'] main > #stack) {
+		visibility: visible;
+	}
+
+	:global([data-scene] #rollo:not(:target)) {
+		display: none;
+	}
+
+	/* El nombre no se ve en la casa, pero sigue ahí para buscadores y lectores de pantalla */
+	:global([data-scene]) h1 {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		visibility: visible;
+	}
+
+	.language {
+		position: fixed;
+		inset: 1rem 1rem auto auto;
+		z-index: 1;
+		padding: 0.6rem 1rem;
+		border-radius: 0.4rem;
+		background: #3b2a20;
+		color: #fff6e6;
+		font-weight: 600;
+		font-size: 1rem;
+		line-height: 1;
+		text-decoration: none;
+	}
+
+	.language:hover,
+	.language:focus-visible {
+		background: #e0a23b;
+		color: #2a1c12;
+	}
+</style>

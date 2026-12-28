@@ -1,5 +1,6 @@
 ---
 import type { ImageMetadata } from 'astro';
+import { translate } from '../i18n';
 
 // Cada proyecto es una hoja del rollo. Para añadir uno, añádelo a esta lista:
 // el papel 3D se imprime solo a partir de aquí.
@@ -9,6 +10,33 @@ const images = import.meta.glob<{ default: ImageMetadata }>('../assets/projects/
 });
 const imageUrl = (name: string) => images[`../assets/projects/${name}.webp`].default.src;
 
+const t = translate(Astro.currentLocale, {
+	es: {
+		sit: 'Siéntate y tira del papel',
+		help: 'Haz scroll para tirar del papel y doble clic para cortar una hoja',
+		cut: 'Cortar',
+		standUp: 'Levantarse',
+		back: 'Volver al rollo',
+		caseStudy: 'Caso de estudio',
+		article: 'Artículo',
+		code: 'Código',
+		more: 'Y más…',
+		seeGithub: 'Ver mi GitHub',
+	},
+	en: {
+		sit: 'Sit down and pull the paper',
+		help: 'Scroll to pull the paper and double-click to tear off a sheet',
+		cut: 'Tear off',
+		standUp: 'Stand up',
+		back: 'Back to the roll',
+		caseStudy: 'Case study (in Spanish)',
+		article: 'Article (in Spanish)',
+		code: 'Code',
+		more: 'And more…',
+		seeGithub: 'See my GitHub',
+	},
+});
+
 const github = 'https://github.com/pichu2707';
 const web = 'https://www.javilazaro.es';
 
@@ -17,10 +45,13 @@ const projects = [
 		title: 'OxideGate',
 		image: 'oxidegate',
 		tech: 'Rust',
-		text: 'Proxy local que mide el coste real de tus agentes de IA: tokens, coste y latencia de cada petición. Con oxidegate-lens se ve cuánto pesa cada servidor MCP.',
+		text: {
+			es: 'Proxy local que mide el coste real de tus agentes de IA: tokens, coste y latencia de cada petición. Con oxidegate-lens se ve cuánto pesa cada servidor MCP.',
+			en: 'Local proxy that measures what your AI agents really cost: tokens, price and latency of every request. With oxidegate-lens you can see how much each MCP server weighs.',
+		},
 		links: [
-			{ label: 'Caso de estudio', url: `${web}/proyectos/oxidegate/` },
-			{ label: 'Código', url: `${github}/OxideGate` },
+			{ label: t.caseStudy, url: `${web}/proyectos/oxidegate/` },
+			{ label: t.code, url: `${github}/OxideGate` },
 			{ label: 'oxidegate-lens', url: `${github}/oxidegate-lens` },
 		],
 	},
@@ -28,87 +59,108 @@ const projects = [
 		title: 'lazarobox-shell',
 		image: 'lazarobox-shell',
 		tech: 'Rust',
-		text: 'Espacio de trabajo de terminal con paneles y chat con modelos de IA, que ejecuta herramientas bajo tu aprobación.',
+		text: {
+			es: 'Espacio de trabajo de terminal con paneles y chat con modelos de IA, que ejecuta herramientas bajo tu aprobación.',
+			en: 'Terminal workspace with panes and a chat with AI models, which runs tools only with your approval.',
+		},
 		links: [
-			{ label: 'Caso de estudio', url: `${web}/proyectos/lazarobox-shell/` },
-			{ label: 'Código', url: `${github}/lazarobox-shell` },
+			{ label: t.caseStudy, url: `${web}/proyectos/lazarobox-shell/` },
+			{ label: t.code, url: `${github}/lazarobox-shell` },
 		],
 	},
 	{
 		title: 'mcp-search-console',
 		image: 'mcp-search-console',
 		tech: 'Python',
-		text: 'Servidor MCP con el que un cliente de IA puede consultar Google Search Console.',
+		text: {
+			es: 'Servidor MCP con el que un cliente de IA puede consultar Google Search Console.',
+			en: 'MCP server that lets an AI client query Google Search Console.',
+		},
 		links: [
-			{ label: 'Caso de estudio', url: `${web}/proyectos/mcp-search-console/` },
-			{ label: 'Código', url: `${github}/mcp-search-console` },
+			{ label: t.caseStudy, url: `${web}/proyectos/mcp-search-console/` },
+			{ label: t.code, url: `${github}/mcp-search-console` },
 		],
 	},
 	{
 		title: 'gdg-ponferrada',
 		image: 'gdg-ponferrada',
 		tech: 'Python',
-		text: 'Scripts preparados para explicar cómo crear agentes de IA con el ADK de Google y Gemini.',
-		links: [{ label: 'Código', url: `${github}/gdg-ponferrada` }],
+		text: {
+			es: 'Scripts preparados para explicar cómo crear agentes de IA con el ADK de Google y Gemini.',
+			en: "Scripts prepared to explain how to build AI agents with Google's ADK and Gemini.",
+		},
+		links: [{ label: t.code, url: `${github}/gdg-ponferrada` }],
 	},
 	{
 		title: 'lazarobox-logs',
 		image: 'lazarobox-logs',
 		tech: 'Rust',
-		text: 'Analiza en tiempo real los logs de tu servidor, desde la terminal.',
-		links: [{ label: 'Código', url: `${github}/lazarobox-logs` }],
+		text: {
+			es: 'Analiza en tiempo real los logs de tu servidor, desde la terminal.',
+			en: 'Analyses your server logs in real time, from the terminal.',
+		},
+		links: [{ label: t.code, url: `${github}/lazarobox-logs` }],
 	},
 	{
 		title: 'mcp-savings',
 		image: 'mcp-savings',
 		tech: 'JavaScript',
-		text: 'Mide lo que cuestan de verdad tus servidores MCP: cuánto pesan sus herramientas, en bytes y en tokens.',
+		text: {
+			es: 'Mide lo que cuestan de verdad tus servidores MCP: cuánto pesan sus herramientas, en bytes y en tokens.',
+			en: 'Measures what your MCP servers really cost: how much their tools weigh, in bytes and tokens.',
+		},
 		links: [
-			{ label: 'Artículo', url: `${web}/analytics/mcp-savings-pay-saved/` },
-			{ label: 'Código', url: `${github}/mcp-savings` },
+			{ label: t.article, url: `${web}/analytics/mcp-savings-pay-saved/` },
+			{ label: t.code, url: `${github}/mcp-savings` },
 		],
 	},
 	{
 		title: 'woodash',
 		image: 'woodash',
 		tech: 'Python',
-		text: 'Aplicación para analizar los datos de una tienda WooCommerce, hecha con Flet.',
+		text: {
+			es: 'Aplicación para analizar los datos de una tienda WooCommerce, hecha con Flet.',
+			en: 'App for analysing the data of a WooCommerce shop, built with Flet.',
+		},
 		links: [
-			{ label: 'Caso de estudio', url: `${web}/proyectos/woodash/` },
-			{ label: 'Código', url: `${github}/woodash` },
+			{ label: t.caseStudy, url: `${web}/proyectos/woodash/` },
+			{ label: t.code, url: `${github}/woodash` },
 		],
 	},
 	{
 		title: 'lazarobox-img',
 		image: 'lazarobox-img',
 		tech: 'Rust',
-		text: 'Optimiza imágenes desde la terminal.',
-		links: [{ label: 'Código', url: `${github}/lazarobox-img` }],
+		text: { es: 'Optimiza imágenes desde la terminal.', en: 'Optimises images from the terminal.' },
+		links: [{ label: t.code, url: `${github}/lazarobox-img` }],
 	},
 	{
-		title: 'Y más…',
+		title: t.more,
 		image: 'github',
 		tech: 'GitHub',
-		text: 'El rollo se acaba, pero los proyectos no. El resto está en mi GitHub.',
-		links: [{ label: 'Ver mi GitHub', url: `${github}?tab=repositories` }],
+		text: {
+			es: 'El rollo se acaba, pero los proyectos no. El resto está en mi GitHub.',
+			en: "The roll ends here, but the projects don't. The rest are on my GitHub.",
+		},
+		links: [{ label: t.seeGithub, url: `${github}?tab=repositories` }],
 	},
 ];
 ---
 
 <section id="proyectos">
 	<a class="sit" href="#rollo">
-		Siéntate y tira del papel
+		{t.sit}
 	</a>
 </section>
 
 {/* Cuanto más alta es la sección, más scroll hay que hacer para sacar cada hoja */}
 <section id="rollo" style={`--sheets: ${projects.length}`}>
 	<div class="controls">
-		<p>Haz scroll para tirar del papel y doble clic para cortar una hoja</p>
-		<button type="button" data-cut>
-			Cortar
+		<p>{t.help}</p>
+		<button type="button" data-cut={t.cut}>
+			{t.cut}
 		</button>
-		<a href="#proyectos">Levantarse</a>
+		<a href="#proyectos">{t.standUp}</a>
 	</div>
 
 	{projects.map(({ title, image, tech, text, links }) => (
@@ -116,14 +168,14 @@ const projects = [
 			<img src={imageUrl(image)} alt="" width="96" height="96" />
 			<h2>{title}</h2>
 			<p class="tech">{tech}</p>
-			<p>{text}</p>
+			<p>{translate(Astro.currentLocale, text)}</p>
 			<p class="links">
 				{links.map(({ label, url }) => (
 					<a href={url}>{label}</a>
 				))}
 			</p>
 			<form method="dialog">
-				<button>Volver al rollo</button>
+				<button>{t.back}</button>
 			</form>
 		</dialog>
 	))}
