@@ -42,7 +42,9 @@ const notes = [
 		<ul>
 			{notes.map(({ title, url }) => (
 				<li>
-					<a href={url}>{title}</a>
+					<a href={url} target="_blank" rel="noopener">
+						{title}
+					</a>
 				</li>
 			))}
 		</ul>

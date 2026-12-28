@@ -171,7 +171,9 @@ const projects = [
 			<p>{translate(Astro.currentLocale, text)}</p>
 			<p class="links">
 				{links.map(({ label, url }) => (
-					<a href={url}>{label}</a>
+					<a href={url} target="_blank" rel="noopener">
+						{label}
+					</a>
 				))}
 			</p>
 			<form method="dialog">
