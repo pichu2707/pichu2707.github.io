@@ -777,44 +777,16 @@ for n, r, h, m in (("mirror_frame", 0.32, 0.04, "dark"), ("mirror", 0.285, 0.05,
 box("toilet_tank", -1.98, -4.77, 0.36, 0.42, 0.18, 0.4, "white", 0.04)
 box("toilet_base", -1.98, -4.5, 0, 0.25, 0.4, 0.34, "white", 0.07)
 cyl("toilet_seat", -1.98, -4.42, 0.33, 0.2, 0.07, "white", bevel=0.03)
-# project roll: every paper_sheet_NN is one project, in unrolling order
-px, py, pz, pr = -2.5, -4.74, 0.86, 0.12
-for s in (-1, 1):
-    box("paper_holder", px + s * 0.115, -4.82, pz - 0.02, 0.015, 0.17, 0.04, "metal", 0.004)
-for n, r, w, m in (("paper_roll", pr, 0.18, "white"), ("paper_core", 0.035, 0.24, "wood")):
+# project roll on a standing holder, beside the toilet and facing whoever sits.
+# The web app (src/lib/paperRoll.ts) hangs the paper from paper_roll.
+px, py, pz, pr = -2.6, -4.3, 0.95, 0.1
+cyl("roll_stand_foot", px, py + 0.15, 0, 0.1, 0.02, "metal", bevel=0.006)
+cyl("roll_stand_pole", px, py + 0.15, 0.02, 0.011, pz + 0.05, "metal", bevel=0)
+ball("roll_stand_tip", px, py + 0.15, pz + 0.075, 0.018, "metal")
+for n, r, w, m in (("paper_roll", pr, 0.2, "white"), ("roll_core", 0.022, 0.205, "wood"), ("roll_stand_arm", 0.009, 0.3, "metal")):
     o = cyl(n, px, 0, 0, r, w, m, bevel=0)
-    o.location, o.rotation_euler.y = (px, py, pz), math.radians(90)
+    o.location, o.rotation_euler.x = (px, py + (0.03 if n == "roll_stand_arm" else 0), pz), math.radians(90)
     o.data.polygons.foreach_set("use_smooth", [len(q.vertices) == 4 for q in o.data.polygons])
-BEND, FRONT = 0.1, py + pr
-DROP = pz - BEND - 0.012
-
-
-def paper_point(s):
-    """Point (y, z) at distance s along the paper: down, round the bend, across the floor."""
-    arc = BEND * math.pi / 2
-    if s < DROP:
-        return FRONT, pz - s
-    if s < DROP + arc:
-        a = (s - DROP) / BEND
-        return FRONT + BEND * (1 - math.cos(a)), 0.012 + BEND * (1 - math.sin(a))
-    s -= DROP + arc
-    return FRONT + BEND + s, 0.012 + 0.012 * math.sin(s * 7) ** 2
-
-
-SHEET, GAP, STEPS = 0.36, 0.012, 14
-for k in range(8):
-    verts, faces = [], []
-    for i in range(STEPS + 1):
-        y, z = paper_point(k * (SHEET + GAP) + SHEET * i / STEPS)
-        verts += [(px - 0.09, y, z), (px + 0.09, y, z)]
-        if i:
-            faces.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
-    me = bpy.data.meshes.new("paper")
-    me.from_pydata(verts, [], faces)
-    o = bpy.data.objects.new("paper", me)
-    scene.collection.objects.link(o)
-    finish(o, f"paper_sheet_{k + 1:02d}", "paper", smooth=True)
-    M["paper"].use_backface_culling = False
 box("bath_mat", -3.4, -3.75, 0, 0.9, 0.45, 0.025, "mustard", 0.01)
 
 # ---------- merge static geometry ----------
@@ -906,7 +878,7 @@ for name, eye, target in (
     ("hall", (-0.2, -1.75, 1.55), (-0.25, 1.9, 1.25)),
     ("living", (-1.3, -0.35, 1.5), (-5.1, 0.1, 1.0)),
     ("unit", (-3.75, 0.75, 1.4), (-3.88, -1.9, 1.1)),
-    ("bathroom", (-1.75, -2.35, 1.55), (-2.5, -4.6, 0.65)),
+    ("bathroom", (-1.75, -2.35, 1.55), (-2.3, -4.4, 0.7)),
     ("kitchen", (1.75, 0.65, 1.55), (2.85, -1.5, 1.25)),
     ("bedroom", (-3.5, 3.4, 1.55), (-3.5, 5.0, 0.55)),
     ("drawer", (-3.62, 4.48, 1.0), (-3.51, 4.88, 0.36)),

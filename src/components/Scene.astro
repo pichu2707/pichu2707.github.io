@@ -22,6 +22,7 @@ const links = [
 	import * as THREE from 'three';
 	import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 	import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+	import { createPaperRoll } from '../lib/paperRoll';
 
 	const EYE_HEIGHT = 1.55; // metros
 	const WALK_SPEED = 1.5; // metros por segundo
@@ -40,6 +41,7 @@ const links = [
 		bathroomDoor: { at: [-1.62, 1.5], from: 'livingInside' },
 		bathroomInside: { at: [-1.62, 2.3], from: 'bathroomDoor' },
 		bathroom: { at: [-1.8, 2.5], from: 'bathroomInside' },
+		toilet: { at: [-1.98, 4.45], from: 'bathroom' },
 
 		rug: { at: [-2.6, -0.2], from: 'living' },
 		besideSofa: { at: [-3.9, -0.55], from: 'rug' },
@@ -59,7 +61,7 @@ const links = [
 	type Spot = keyof typeof spots;
 
 	// Los puntos donde uno se sienta, y a qué altura quedan los ojos
-	const seats: Partial<Record<Spot, number>> = { chair: 1.25, bed: 1.2 };
+	const seats: Partial<Record<Spot, number>> = { chair: 1.25, bed: 1.2, toilet: 1.2 };
 
 	// 2. LAS HABITACIONES: dónde te paras y qué miras al llegar
 	//    `closeUp` es opcional: después de sentarte, la cámara se acerca hasta ahí.
@@ -68,7 +70,12 @@ const links = [
 		inicio: { spot: 'entrance', lookAt: new THREE.Vector3(-0.25, 1.25, -1.9) },
 		'sobre-mi': { spot: 'living', lookAt: new THREE.Vector3(-5.1, 1, -0.1) },
 		tele: { spot: 'chair', lookAt: new THREE.Vector3(), closeUp: new THREE.Vector3() },
-		proyectos: { spot: 'bathroom', lookAt: new THREE.Vector3(-2.5, 0.65, 4.6) },
+		proyectos: { spot: 'bathroom', lookAt: new THREE.Vector3(-2.3, 0.7, 4.4) },
+		rollo: {
+			spot: 'toilet',
+			lookAt: new THREE.Vector3(-2.5, 0.8, 4.3),
+			closeUp: new THREE.Vector3(-2.05, 0.84, 4.3),
+		},
 		stack: { spot: 'kitchen', lookAt: new THREE.Vector3(3.1, 1.3, 1.5) },
 		aprendiendo: { spot: 'bedroom', lookAt: new THREE.Vector3(-3.5, 0.55, -5) },
 		cajon: {
@@ -151,6 +158,9 @@ const links = [
 	const drawerClosed = drawer.position.z;
 	const DRAWER_TRAVEL = 0.31; // metros que sale al abrirse
 
+	// El papel del baño, con un proyecto por hoja (en src/lib/paperRoll.ts)
+	const paper = createPaperRoll(scene, camera, house.getObjectByName('bathroom_paper_roll')!);
+
 	const me = house.getObjectByName('living_me')!;
 	const spareChair = house.getObjectByName('chair_spare')!; // está entre la mesa y la tele
 	const tv = house.getObjectByName('living_tv_screen') as THREE.Mesh<
@@ -165,7 +175,7 @@ const links = [
 
 	// 7. CAMINAR
 	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-	const currentRoom = () => rooms[location.hash.slice(1)];
+	const currentRoom = () => rooms[location.hash.slice(1) || 'inicio'];
 	const root = document.documentElement; // <html>, donde avisamos al CSS
 
 	let room: Room = currentRoom() ?? rooms.inicio;
@@ -180,6 +190,7 @@ const links = [
 	} | null = null;
 
 	function goTo(destination: Room) {
+		paper.close();
 		room = destination;
 		arrived = false;
 		seatedFor = 0;
@@ -196,7 +207,10 @@ const links = [
 		const path = findPath(nextSpot, room.spot);
 		const points = [camera.position.clone(), ...path.map(toPosition)];
 		if (points[0].distanceTo(points[1]) < 0.01) points.shift();
-		if (points.length < 2) return; // ya estamos aquí
+		if (points.length < 2) {
+			walk = null; // ya estamos aquí
+			return;
+		}
 
 		const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
 		const length = curve.getLength();
@@ -295,32 +309,56 @@ const links = [
 		hitBox(-4.35, 0.35, -4.5, 1, 0.7, 2),
 		hitBox(-3.5, 0.45, -5.25, 0.6, 0.9, 0.5),
 	];
+	const toiletAndRoll = [
+		hitBox(-1.98, 0.4, 4.55, 0.5, 0.8, 0.75),
+		hitBox(-2.6, 0.55, 4.3, 0.35, 1.1, 0.4),
+	];
 	// Estando en la habitación `from`, pulsar una de esas cajas nos lleva a `to`
 	const shortcuts = [
 		{ from: 'sobre-mi', to: 'tele', boxes: chairs },
 		{ from: 'aprendiendo', to: 'cajon', boxes: bedAndNightstand },
+		{ from: 'proyectos', to: 'rollo', boxes: toiletAndRoll },
 	];
 	const raycaster = new THREE.Raycaster();
 
-	function shortcutAt(event: MouseEvent) {
-		const shortcut = shortcuts.find(({ from }) => room === rooms[from]);
-		if (!shortcut || !arrived) return;
-		if ((event.target as Element).closest('a, button, article')) return;
+	// Lanza un rayo desde la cámara a través del ratón
+	function aim(event: MouseEvent) {
+		if (!arrived || (event.target as Element).closest('a, button, article, dialog')) return false;
 		const pointer = new THREE.Vector2(
 			(event.clientX / canvas.clientWidth) * 2 - 1,
 			1 - (event.clientY / canvas.clientHeight) * 2,
 		);
 		raycaster.setFromCamera(pointer, camera);
+		return true;
+	}
+
+	function shortcutAt(event: MouseEvent) {
+		const shortcut = shortcuts.find(({ from }) => room === rooms[from]);
+		if (!shortcut || !aim(event)) return;
 		if (raycaster.intersectObjects(shortcut.boxes).length) return shortcut.to;
 	}
+
+	// Qué hoja del rollo hay bajo el ratón, si estamos sentados ante él
+	function sheetAt(event: MouseEvent) {
+		return room === rooms.rollo && aim(event) ? paper.sheetAt(raycaster) : undefined;
+	}
+
 	window.addEventListener('pointermove', (event) => {
-		root.style.cursor = shortcutAt(event) ? 'pointer' : '';
+		const active = shortcutAt(event) || sheetAt(event) !== undefined;
+		root.style.cursor = active ? 'pointer' : '';
 	});
 	window.addEventListener('click', (event) => {
 		const destination = shortcutAt(event);
 		if (!destination) return;
 		root.style.cursor = '';
 		location.hash = destination;
+	});
+	window.addEventListener('mousedown', (event) => {
+		if (sheetAt(event) !== undefined) event.preventDefault(); // que el doble clic no seleccione texto
+	});
+	window.addEventListener('dblclick', (event) => {
+		const sheet = sheetAt(event);
+		if (sheet !== undefined) paper.cut(sheet);
 	});
 
 	// 9. EL BUCLE
@@ -366,6 +404,8 @@ const links = [
 		drawer.position.z = reducedMotion.matches
 			? pulled
 			: THREE.MathUtils.damp(drawer.position.z, pulled, 4, dt);
+
+		paper.update(dt, room === rooms.rollo && arrived, reducedMotion.matches);
 
 		renderer.render(scene, camera);
 	});

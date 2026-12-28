@@ -1,0 +1,247 @@
+---
+// Cada proyecto es una hoja del rollo. Para añadir uno, añádelo a esta lista:
+// el papel 3D se imprime solo a partir de aquí.
+const github = 'https://github.com/pichu2707';
+const web = 'https://www.javilazaro.es';
+
+const projects = [
+	{
+		title: 'OxideGate',
+		tech: 'Rust',
+		text: 'Proxy local que mide el coste real de tus agentes de IA: tokens, coste y latencia de cada petición. Con oxidegate-lens se ve cuánto pesa cada servidor MCP.',
+		links: [
+			{ label: 'Caso de estudio', url: `${web}/proyectos/oxidegate/` },
+			{ label: 'Código', url: `${github}/OxideGate` },
+			{ label: 'oxidegate-lens', url: `${github}/oxidegate-lens` },
+		],
+	},
+	{
+		title: 'lazarobox-shell',
+		tech: 'Rust',
+		text: 'Espacio de trabajo de terminal con paneles y chat con modelos de IA, que ejecuta herramientas bajo tu aprobación.',
+		links: [
+			{ label: 'Caso de estudio', url: `${web}/proyectos/lazarobox-shell/` },
+			{ label: 'Código', url: `${github}/lazarobox-shell` },
+		],
+	},
+	{
+		title: 'mcp-search-console',
+		tech: 'Python',
+		text: 'Servidor MCP con el que un cliente de IA puede consultar Google Search Console.',
+		links: [
+			{ label: 'Caso de estudio', url: `${web}/proyectos/mcp-search-console/` },
+			{ label: 'Código', url: `${github}/mcp-search-console` },
+		],
+	},
+	{
+		title: 'gdg-ponferrada',
+		tech: 'Python',
+		text: 'Scripts preparados para explicar cómo crear agentes de IA con el ADK de Google y Gemini.',
+		links: [{ label: 'Código', url: `${github}/gdg-ponferrada` }],
+	},
+	{
+		title: 'lazarobox-logs',
+		tech: 'Rust',
+		text: 'Analiza en tiempo real los logs de tu servidor, desde la terminal.',
+		links: [{ label: 'Código', url: `${github}/lazarobox-logs` }],
+	},
+	{
+		title: 'mcp-savings',
+		tech: 'JavaScript',
+		text: 'Mide lo que cuestan de verdad tus servidores MCP: cuánto pesan sus herramientas, en bytes y en tokens.',
+		links: [
+			{ label: 'Artículo', url: `${web}/analytics/mcp-savings-pay-saved/` },
+			{ label: 'Código', url: `${github}/mcp-savings` },
+		],
+	},
+	{
+		title: 'woodash',
+		tech: 'Python',
+		text: 'Aplicación para analizar los datos de una tienda WooCommerce, hecha con Flet.',
+		links: [
+			{ label: 'Caso de estudio', url: `${web}/proyectos/woodash/` },
+			{ label: 'Código', url: `${github}/woodash` },
+		],
+	},
+	{
+		title: 'lazarobox-img',
+		tech: 'Rust',
+		text: 'Optimiza imágenes desde la terminal.',
+		links: [{ label: 'Código', url: `${github}/lazarobox-img` }],
+	},
+	{
+		title: 'Y más…',
+		tech: 'GitHub',
+		text: 'El rollo se acaba, pero los proyectos no. El resto está en mi GitHub.',
+		links: [{ label: 'Ver mi GitHub', url: `${github}?tab=repositories` }],
+	},
+];
+---
+
+<section id="proyectos">
+	<a class="sit" href="#rollo">
+		Siéntate y tira del papel
+	</a>
+</section>
+
+{/* Cuanto más alta es la sección, más scroll hay que hacer para sacar cada hoja */}
+<section id="rollo" style={`--sheets: ${projects.length}`}>
+	<div class="controls">
+		<p>Haz scroll para tirar del papel y doble clic para cortar una hoja</p>
+		<button type="button" data-cut>
+			Cortar
+		</button>
+		<a href="#proyectos">Levantarse</a>
+	</div>
+
+	{projects.map(({ title, tech, text, links }) => (
+		<dialog data-title={title} data-tech={tech} aria-label={title}>
+			<h2>{title}</h2>
+			<p class="tech">{tech}</p>
+			<p>{text}</p>
+			<p class="links">
+				{links.map(({ label, url }) => (
+					<a href={url}>{label}</a>
+				))}
+			</p>
+			<form method="dialog">
+				<button>Volver al rollo</button>
+			</form>
+		</dialog>
+	))}
+</section>
+
+<style>
+	#proyectos {
+		min-height: 100vh;
+		box-sizing: border-box;
+		display: grid;
+		place-content: end center;
+		padding-bottom: 9rem;
+	}
+
+	.sit,
+	.controls {
+		padding: 0.8rem 1.4rem;
+		background: #fff6e6;
+		color: #2a1c12;
+	}
+
+	.sit {
+		font-weight: 600;
+	}
+
+	.controls {
+		display: none;
+		text-align: center;
+	}
+
+	.controls p {
+		margin: 0 0 0.6rem;
+	}
+
+	.controls a {
+		margin-left: 1rem;
+		color: inherit;
+	}
+
+	button {
+		padding: 0.6rem 1rem;
+		border: 0;
+		border-radius: 0.4rem;
+		background: #3b2a20;
+		color: #fff6e6;
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	/* La hoja cortada. Si la casa no llega a cargar, las hojas forman una lista normal */
+	dialog {
+		display: block;
+		position: static;
+		box-sizing: border-box;
+		width: min(30rem, 100% - 2rem);
+		padding: 3rem 2rem;
+		border: 0;
+		border-block: 3px dashed #cfc8b8;
+		background: #fdfbf6;
+		color: #2a1c12;
+	}
+
+	dialog::backdrop {
+		background: rgb(20 12 6 / 0.35);
+	}
+
+	h2 {
+		margin: 0;
+		color: #1f4b77;
+	}
+
+	.tech {
+		margin: 0;
+		color: #56697b;
+	}
+
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem 1.2rem;
+	}
+
+	.links a {
+		color: #1f4b77;
+	}
+
+	form {
+		display: none;
+	}
+
+	/* Con la casa cargada */
+	:global([data-scene]) #rollo {
+		height: calc(100vh + var(--sheets) * 45vh);
+	}
+
+	:global([data-scene]) .controls {
+		display: block;
+		position: fixed;
+		inset: auto 0 5rem;
+		width: fit-content;
+		max-width: calc(100% - 4rem);
+		margin: auto;
+		box-sizing: border-box;
+	}
+
+	:global([data-scene]) .sit,
+	:global([data-scene]) .controls {
+		visibility: hidden;
+	}
+
+	@media (max-width: 40rem) {
+		:global([data-scene]) .controls {
+			bottom: 7.2rem;
+			padding: 0.5rem 0.8rem;
+			font-size: 0.95rem;
+			line-height: 1.35;
+		}
+	}
+
+	:global([data-room='proyectos']) .sit,
+	:global([data-room='rollo']) .controls {
+		visibility: visible;
+	}
+
+	:global([data-scene]) dialog:not([open]) {
+		display: none;
+	}
+
+	:global([data-scene]) dialog {
+		position: fixed;
+		max-height: calc(100% - 2rem);
+		overflow: auto;
+	}
+
+	:global([data-scene]) form {
+		display: block;
+	}
+</style>
