@@ -1,4 +1,6 @@
 ---
+import '@fontsource/caveat/700.css';
+
 const notes = [
 	{ title: 'TFM', url: 'https://github.com/pichu2707/TFM' },
 	{
@@ -39,11 +41,66 @@ const notes = [
 		padding: 1rem 1rem 9rem;
 	}
 
-	.open,
-	article {
+	.open {
 		padding: 0.8rem 1.4rem;
 		background: #fff6e6;
 		color: #2a1c12;
+	}
+
+	/* La sombra va en el padre: la máscara de la hoja recortaría la suya */
+	#cajon {
+		filter: drop-shadow(0 0.5rem 0.8rem rgb(0 0 0 / 0.45));
+	}
+
+	/* Una hoja de cuaderno. Todo se mide en cuadros, para que el texto pise las líneas */
+	article {
+		--square: 1rem;
+		--margin: 4.5rem;
+		box-sizing: border-box;
+		width: min(24rem, 100vw - 2rem);
+		padding: calc(var(--square) * 2) 1.5rem calc(var(--square) * 2) calc(var(--margin) + 0.8rem);
+		rotate: -1.5deg;
+		color: #1f3a8a;
+		font:
+			700 1.7rem / calc(var(--square) * 2) Caveat,
+			cursive;
+		/* De arriba abajo: la raya del margen, las líneas y el papel */
+		background:
+			linear-gradient(
+				90deg,
+				transparent var(--margin),
+				#e07a7a 0 calc(var(--margin) + 2px),
+				transparent 0
+			),
+			linear-gradient(#b9cde0 1px, transparent 0) 0 0 / var(--square) var(--square),
+			linear-gradient(90deg, #b9cde0 1px, transparent 0) 0 0 / var(--square) var(--square),
+			#fbf8ee;
+		/* La máscara decide qué se ve. A la izquierda se repite un dibujo de 48x96 con
+		   el borde arrancado y un agujero; el resto de la hoja se ve entero */
+		mask:
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='96'%3E%3Cpath fill-rule='evenodd' d='M5 0 9 7 4 13 8 21 3 28 7 34 2 42 8 49 5 57 10 63 4 71 7 78 3 86 8 91 5 96H48V0ZM17 48a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z'/%3E%3C/svg%3E")
+				0 0 / 48px 96px repeat-y,
+			linear-gradient(#000 0 0) 46px 0 no-repeat;
+	}
+
+	h2 {
+		margin: 0 0 calc(var(--square) * 2);
+		font-size: 2.6rem;
+		line-height: inherit;
+	}
+
+	ul {
+		margin: 0 0 calc(var(--square) * 2);
+		padding: 0;
+		list-style: none;
+	}
+
+	li::before {
+		content: '- ';
+	}
+
+	article > a {
+		color: #b3261e;
 	}
 
 	a {
