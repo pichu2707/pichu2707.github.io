@@ -1,0 +1,63 @@
+---
+import Layout from '../layout/Layout.astro';
+import Tv from '../components/Tv.astro';
+---
+
+<Layout title="Página no encontrada · Javi Lázaro" description="Esta página no existe">
+	<main>
+		<Tv id="error" title="Página no encontrada" page={404}>
+			<p>Has cambiado de canal y aquí no emite nadie. Puede que la dirección esté mal escrita.</p>
+
+			<!-- Con la barra delante, para que lleven a la casa desde cualquier dirección -->
+			<a slot="keys" href="/">
+				Volver a casa
+			</a>
+			<a slot="keys" href="/#proyectos">
+				Proyectos
+			</a>
+			<a slot="keys" href="/#sobre-mi">
+				Quién soy
+			</a>
+			<a slot="keys" href="/#aprendiendo">
+				Aprendiendo
+			</a>
+		</Tv>
+	</main>
+</Layout>
+
+<script is:inline>
+	// Tv.astro enciende la pantalla, con su nieve, cuando estamos en la sala «tele»
+	document.documentElement.dataset.room = 'tele';
+</script>
+
+<style>
+	main {
+		min-height: 100vh;
+		box-sizing: border-box;
+		display: grid;
+		place-content: center;
+		padding: 1rem;
+		background: radial-gradient(circle, #6b3f26, #24130b);
+	}
+
+	/* El mueble plateado de la tele */
+	main :global(.tv) {
+		box-sizing: border-box;
+		width: min(46rem, 100vw - 2rem);
+		padding: 1.2rem 1.2rem 3rem;
+		border-radius: 1.2rem;
+		background: linear-gradient(#c9ccd1, #8f939a);
+		box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.5);
+	}
+
+	main :global(article) {
+		aspect-ratio: 4 / 3;
+		border-radius: 5% / 6.5%;
+	}
+
+	@media (max-width: 40rem) {
+		main :global(article) {
+			aspect-ratio: 4 / 5;
+		}
+	}
+</style>
