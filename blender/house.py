@@ -1,7 +1,7 @@
 """Builds the portfolio house for a first-person walk, exports it and renders previews.
 
 Usage: blender --background --python blender/house.py [-- view ...]
-Views: hall living unit bathroom toilet kitchen bedroom drawer (default: all)
+Views: hall corridor living unit bathroom toilet kitchen bedroom drawer (default: all)
 Every object is parented to an empty named room_<name>. The bedroom door hangs
 from the empty door_bedroom, placed on its hinge, so the web app can open it.
 The nightstand drawer hangs from drawer_notes: move it 0.31 m out to open it.
@@ -83,6 +83,7 @@ M = {
     "sepia_dark": material("sepia_dark", "4A3422", 0.7),
     "silver": material("silver", "B4B8BE", 0.38),
     "standby": material("standby", "FF2A1A", 0.4, 0, 3),
+    "frosted": material("frosted", "E9E0CC", 0.35, 0, 0.25),
     "silhouette": material("silhouette", "14141C", 0.55),
 }
 
@@ -301,6 +302,10 @@ def floor(x0, x1, y0, y1, step_x, step_y, mats, checker):
     finish(o, "floor", None)
 
 
+def speckled(x0, x1, y0, y1):
+    box("floor", (x0 + x1) / 2, (y0 + y1) / 2, -0.02, x1 - x0, y1 - y0, 0.02, "speckled", 0)
+
+
 def plant(x, y, s=1.0):
     cyl("pot", x, y, 0, 0.15 * s, 0.32 * s, "coral", 0.2 * s)
     for i in range(7):
@@ -344,22 +349,29 @@ def light(name, kind, loc, energy, color, size, target=None):
 
 
 # ---------- layout ----------
-# Seen from the front door (walking towards +y):
+# The user's floor plan (its north is -x here). From the front door, walking towards +y:
+#   long hall with a closed bedroom at the far end
 #   living room on the left (-x), its balcony on the far facade (x = -6)
-#   TV wall unit on the living room's left wall (y = -2), with the bathroom door
+#   TV wall unit on the living room's left wall (y = -2); beside it, the way to the corridors
 #   bedroom behind the opposite wall (y = 2), balcony on the same facade
-#   kitchen across the hall, slightly further in, leading to the patio (+x)
-#   bathroom through the door beside the TV wall: long, with the bathtub at the end
+#   kitchen on the right, slightly further in, leading to the patio (+x)
+#   first corridor (towards -y) and second one (towards +x), each with a closed bedroom;
+#   the bathroom is at the end of the second one
 H, DOOR = 2.5, 2.0
-BX0, BX1, BY = -2.1, 0.0, -5.5     # bathroom: window wall, washbasin wall and far wall
+HALL = -3.4                         # front door
+C0, C1 = -2.5, -1.2                 # first corridor, from x to x
+D0, D1, DX = -6.9, -5.7, 0.2        # second corridor, from y to y, and the bathroom wall
+BATH = -6.3                         # centre of the bathroom door
+BX0, BX1, BY = -2.1, 0.0, -5.5      # bathroom, as built before it is moved into place:
+#                                     window wall, washbasin wall and far wall
 
 
 def wall_x(y, x0, x1, h, z=0.0):
-    box("wall", (x0 + x1) / 2, y, z, x1 - x0, T, h, "wall", 0.01)
+    box("wall", (x0 + x1) / 2, y, z, x1 - x0, T, h, "gotele", 0)
 
 
 def wall_y(x, y0, y1, h, z=0.0):
-    box("wall", x, (y0 + y1) / 2, z, T, y1 - y0, h, "wall", 0.01)
+    box("wall", x, (y0 + y1) / 2, z, T, y1 - y0, h, "gotele", 0)
 
 
 def slab(x0, x1, y0, y1):
@@ -410,6 +422,36 @@ def doorway(axis, at, c, width=0.9, frame="dark"):
     box("door_casing", x, y, DOOR - 0.06, sx, sy, 0.07, frame, 0.01)
 
 
+def door_leaf(name, axis, at, c, width=0.8, pane="glass", sides=(-1, 1), hand=1):
+    """Dark wood door with glass in the middle, in a wall at x or y = at, centred on c.
+    The knob goes on the given sides of the wall, towards +hand along it."""
+    def part(kind, du, z, w, depth, h, mat, off=0.0, bevel=0.006):
+        x, y, sx, sy = (c + du, at + off, w, depth) if axis == "x" else (at + off, c + du, depth, w)
+        box(f"{name}_{kind}", x, y, z, sx, sy, h, mat, bevel)
+    for s in (-1, 1):
+        part("stile", s * (width / 2 - 0.05), 0.01, 0.1, 0.04, DOOR - 0.08, "dark")
+    for z, h in ((0.01, 0.2), (0.82, 0.12), (DOOR - 0.19, 0.12)):
+        part("rail", 0, z, width - 0.2, 0.04, h, "dark")
+    part("panel", 0, 0.2, width - 0.18, 0.022, 0.63, "dark")
+    part("glass", 0, 0.93, width - 0.18, 0.01, DOOR - 1.11, pane, bevel=0)
+    for s in sides:
+        u = c + hand * (width / 2 - 0.05)
+        x, y = (u, at + s * 0.045) if axis == "x" else (at + s * 0.045, u)
+        ball(f"{name}_knob", x, y, 1.0, 0.026, "brass")
+
+
+def closed_door(axis, at, c, side, width=0.8):
+    """Door of a room nobody enters: it only exists on one side of the wall."""
+    face = at + side * T / 2
+    for s in (-1, 1):
+        u = c + s * (width / 2 + 0.04)
+        x, y, sx, sy = (u, face, 0.08, 0.08) if axis == "x" else (face, u, 0.08, 0.08)
+        box("door_casing", x, y, 0, sx, sy, DOOR, "dark", 0.01)
+    x, y, sx, sy = (c, face, width + 0.16, 0.1) if axis == "x" else (face, c, 0.1, width + 0.16)
+    box("door_casing", x, y, DOOR - 0.06, sx, sy, 0.08, "dark", 0.01)
+    door_leaf("closed_door", axis, face, c, width, "frosted", (side,))
+
+
 def ceiling(x0, x1, y0, y1, lamp=None):
     box("ceiling", (x0 + x1) / 2, (y0 + y1) / 2, H, x1 - x0, y1 - y0, 0.1, "white", 0)
     if not lamp:
@@ -422,64 +464,79 @@ def ceiling(x0, x1, y0, y1, lamp=None):
 begin("shell", (0, 0))
 slab(-6.1, -1, -2, 2)
 slab(-6.1, -1, 2, 5.7)
-slab(BX0 - T, BX1 + T, BY - T, -2)
-slab(-1, 0.6, -2.1, 2.1)
-slab(0.6, 5.8, -1.7, 2.1)
+slab(-1, 0.6, HALL - 0.1, 2.1)
+slab(0.6, 8.6, -5.4, 2.1)
 for y0, y1 in ((-2.06, -0.75), (0.75, 3.05), (4.55, 5.66)):   # facade
     wall_y(-6.06, y0, y1, H)
 for yc in (0, 3.8):
     wall_y(-6.06, yc - 0.75, yc + 0.75, H - DOOR, DOOR)
 wall_x(-2, -6, -2.05, H)                       # TV wall and bathroom door
-wall_x(-2, -1.2, -0.65, H)
+wall_x(-2, -1.2, -1.06, H)
 doorway("x", -2, -1.625, 0.85)
-wall_y(-1, -1.94, -1.25, H)                    # hall to living room
-wall_y(-1, -0.3, 5.54, H)
-doorway("y", -1, -0.775, 0.95)
+wall_y(-1, HALL - T, -0.375, H)                # hall to living room
+wall_y(-1, 0.575, 5.54, H)
+doorway("y", -1, 0.1, 0.95)
 wall_x(2, -6, -5.75, H)                        # living room to bedroom
 wall_x(2, -4.85, -1.06, H)
 wall_x(2, -0.94, 4.06, H)
 doorway("x", 2, -5.3, 0.9, None)
 wall_x(5.6, -6, -0.94, H)                      # bedroom
-wall_x(-2, 0.25, 0.66, H)                      # front door
-wall_x(-2, -0.65, 0.25, H - DOOR, DOOR)
-wall_y(0.6, -1.94, 0.4, H)                     # hall to kitchen
+wall_x(HALL - T / 2, -1.06, 0.66, H)           # front door
+closed_door("x", 2, -0.2, -1)                  # bedroom at the end of the hall
+wall_y(0.6, HALL, 0.4, H)                      # hall to kitchen
 wall_y(0.6, 1.25, 1.94, H)
 doorway("y", 0.6, 0.825, 0.85)
 wall_x(-1.65, 0.66, 4.06, H)                   # kitchen
 wall_y(4, -1.59, -0.25, H)
 wall_y(4, 0.65, 1.94, H)
 doorway("y", 4, 0.2, 0.9, "white")
-wall_x(-1.65, 4.06, 5.8, 1.7)                  # patio
-wall_x(2, 4.06, 5.8, 1.7)
-wall_y(5.8, -1.71, 2.06, 1.7)
+wall_y(4, -5.4, -1.59, 2.2)                    # patio
+wall_x(-5.4, 4.06, 8.6, 2.2)
+wall_x(2, 4.06, 8.6, 2.2)
+wall_y(8.6, -5.46, 2.06, 2.2)
+wall_y(C0 - T / 2, D0 - T, -2.06, H)           # corridors
+wall_y(C1 + T / 2, D1, -2.06, H)
+wall_x(D1 + T / 2, C1, DX + T / 2, H)
+wall_x(D0 - T / 2, C0 - T, DX + T / 2, H)
+wall_y(DX, D0, BATH - 0.425, H)
+wall_y(DX, BATH + 0.425, D1, H)
+doorway("y", DX, BATH, 0.85)
+closed_door("y", C0 - T / 2, -3.2, 1)
+closed_door("x", D0 - T / 2, (C0 + C1) / 2, 1)
 ceiling(-6.1, -0.94, -2.06, 2, (-3, -0.1))
 ceiling(-6.1, -0.94, 2, 5.66, (-3.5, 3.4))
-ceiling(BX0 - T, BX1 + T, BY - T, -2.06)
-ceiling(-0.94, 0.6, -2.06, 2.06, (-0.2, 0.2))
+ceiling(-0.94, 0.6, HALL - T, 2.06, (-0.2, -0.9))
+ceiling(C0 - T, C1 + T, D1, -2.06, (-1.85, -3.9))
+ceiling(C0 - T, DX + T / 2, D0 - T, D1, (-0.9, BATH))
 ceiling(0.6, 4.06, -1.7, 2.06, (2.4, 0.2))
 
 # ---------- hall ----------
 begin("hall", (-0.2, 0))
-floor(-1, 0.6, -2, 2, 0.4, 0.4, ("slate_a", "terracotta"), True)
-box("front_door", -0.2, -2.02, 0.01, 0.88, 0.06, 1.98, "dark", 0.01)
+speckled(-1, 0.6, HALL, 2)
+box("front_door", -0.2, HALL + 0.01, 0.01, 0.88, 0.06, 1.98, "dark", 0.01)
 for z in (0.2, 1.1):
     for x in (-0.41, 0.01):
-        box("front_door_panel", x, -1.985, z, 0.3, 0.02, 0.7, "wood2", 0.01)
-ball("door_knob", 0.14, -1.95, 1.0, 0.035, "brass")
-box("console", -0.2, 1.78, 0.74, 0.95, 0.28, 0.05, "wood", 0.012)
-for x in (-0.6, 0.2):
-    box("console_leg", x, 1.78, 0, 0.05, 0.24, 0.74, "dark", 0.01)
-box("hall_picture_frame", -0.2, 1.925, 1.15, 0.72, 0.03, 0.72, "dark", 0.01)
-box("hall_picture", -0.2, 1.905, 1.2, 0.62, 0.02, 0.62, "teal", 0)
-cyl("hall_picture_sun", -0.2, 0, 0, 0.17, 0.02, "mustard", bevel=0)
-o = bpy.context.object
-o.location, o.rotation_euler.x = (-0.2, 1.895, 1.55), math.radians(90)
-cyl("key_bowl", -0.4, 1.78, 0.79, 0.06, 0.05, "coral", 0.1)
-box("doormat", -0.2, -1.55, 0, 0.75, 0.45, 0.02, "sage", 0.008)
+        box("front_door_panel", x, HALL + 0.045, z, 0.3, 0.02, 0.7, "wood2", 0.01)
+ball("door_knob", 0.14, HALL + 0.08, 1.0, 0.035, "brass")
+hy = -1.15                                          # console and picture, on the right wall
+box("console", 0.4, hy, 0.74, 0.28, 0.95, 0.05, "wood", 0.012)
+for y in (hy - 0.4, hy + 0.4):
+    box("console_leg", 0.4, y, 0, 0.24, 0.05, 0.74, "dark", 0.01)
+box("hall_picture_frame", 0.525, hy, 1.15, 0.03, 0.72, 0.72, "dark", 0.01)
+box("hall_picture", 0.505, hy, 1.2, 0.02, 0.62, 0.62, "teal", 0)
+o = cyl("hall_picture_sun", 0, 0, 0, 0.17, 0.02, "mustard", bevel=0)
+o.location, o.rotation_euler.y = (0.495, hy, 1.55), math.radians(90)
+cyl("key_bowl", 0.4, hy - 0.2, 0.79, 0.06, 0.05, "coral", 0.1)
+box("doormat", -0.2, HALL + 0.5, 0, 0.75, 0.45, 0.02, "sage", 0.008)
+
+# ---------- corridors ----------
+begin("corridor", (-1.85, -4))
+speckled(C0, C1, D1, -2)
+speckled(C0, DX, D0, D1)
 
 # ---------- living room ----------
 begin("living", (-3.5, 0))
-floor(-6, -1, -2, 2, 0.4, 0.4, ("terrazzo_a", "terrazzo_b"), True)
+speckled(-6, -1, -2, 2)
 balcony(0)
 box("rug", -3.0, -0.1, 0, 1.9, 1.5, 0.025, "coral")
 box("rug_inner", -3.0, -0.1, 0.02, 1.6, 1.2, 0.012, "rug", 0.004)
@@ -624,14 +681,10 @@ for dx, h, r, m in ((-0.115, 0.165, 0.021, "sepia_mid"), (0.115, 0.17, 0.021, "s
     ball("family_silhouette", tvx + dx, y, fz + 0.026 + h - r * 0.7, r, m, (0.9, 0.09, 1.1))
 
 # door to the bedroom: right of the balcony, past the sofa
-box("bedroom_door", -5.3, 2, 0.01, 0.8, 0.05, 1.96, "wood", 0.01)
 for s in (-1, 1):
     box("bedroom_door_frame", -5.3 + s * 0.44, 2, 0, 0.09, 0.2, 1.97, "dark", 0.01)
-    for z in (0.15, 1.05):
-        for side in (-1, 1):
-            box("bedroom_door_panel", -5.3 + s * 0.18, 2 + side * 0.03, z, 0.27, 0.02, 0.78, "wood2", 0.008)
-    ball("bedroom_door_knob", -5.0, 2 + s * 0.07, 1.0, 0.035, "brass")
 box("bedroom_door_frame", -5.3, 2, 1.97, 0.97, 0.2, 0.09, "dark", 0.01)
+door_leaf("bedroom_door", "x", 2, -5.3)
 
 hinge = bpy.data.objects.new("door_bedroom", None)
 hinge.location = (-5.7, 2, 0)
@@ -707,7 +760,7 @@ figure(tx + MY_CHAIR[1] * math.cos(a), ty + MY_CHAIR[1] * math.sin(a), a - math.
 
 # ---------- kitchen (and patio) ----------
 begin("kitchen", (2.3, 0.2))
-floor(0.6, 4, -1.65, 2, 0.4, 0.4, ("white", "sage"), True)
+speckled(0.6, 4, -1.65, 2)
 # right-hand side: worktop and gas stove
 box("counter", 1.2, -1.3, 0.08, 0.95, 0.56, 0.76, "cream", 0.015)
 box("counter", 3.15, -1.3, 0.08, 1.55, 0.56, 0.76, "cream", 0.015)
@@ -768,7 +821,7 @@ cyl("fruit_bowl", 2.65, 1.3, 0.74, 0.08, 0.07, "white", 0.15)
 for i, m in enumerate(("coral", "mustard", "leaf")):
     ball("fruit", 2.65 + 0.065 * math.cos(i * 2.1), 1.3 + 0.065 * math.sin(i * 2.1), 0.82, 0.055, m)
 # patio
-floor(4, 5.75, -1.65, 2.05, 0.35, 0.35, ("terracotta", "terracotta2"), True)
+floor(4, 8.55, -5.35, 2.05, 0.35, 0.35, ("terracotta", "terracotta2"), True)
 for x, y, s in ((5.35, -1.25, 1.1), (4.4, -1.3, 0.75), (5.4, 1.65, 0.9)):
     plant(x, y, s)
 for y in (-0.75, 1.15):
@@ -779,7 +832,7 @@ for y, w, h, m in ((-0.4, 0.42, 0.6, "white"), (0.12, 0.45, 0.45, "coral"), (0.6
 
 # ---------- bedroom ----------
 begin("bedroom", (-3.5, 3.8))
-floor(-6, -1, 2, 5.6, 1.2, 0.2, ("wood", "wood2"), False)
+speckled(-6, -1, 2, 5.6)
 balcony(3.8)
 for x in (-4.35, -2.65):
     box("bed_frame", x, 4.55, 0.12, 1.0, 1.95, 0.18, "dark", 0.03)
@@ -868,14 +921,7 @@ box("window_sill", BX0 + 0.03, WY, WZ0 - 0.03, 0.14, WW + 0.08, 0.03, "white", 0
 ball("window_knob", BX0 + 0.03, WY + 0.035, (WZ0 + WZ1) / 2, 0.014, "brass")
 
 # door, open against the window wall: dark wood with glass in the middle
-dx, d0, d1 = BX0 + 0.05, -2.92, -2.1
-for y in (d0 + 0.05, d1 - 0.05):
-    box("door_stile", dx, y, 0.01, 0.04, 0.1, DOOR - 0.08, "dark", 0.006)
-for z, h in ((0.01, 0.2), (0.82, 0.12), (DOOR - 0.19, 0.12)):
-    box("door_rail", dx, (d0 + d1) / 2, z, 0.04, d1 - d0 - 0.1, h, "dark", 0.006)
-box("door_panel", dx, (d0 + d1) / 2, 0.2, 0.022, d1 - d0 - 0.18, 0.63, "dark", 0.006)
-box("door_glass", dx, (d0 + d1) / 2, 0.93, 0.01, d1 - d0 - 0.18, DOOR - 1.11, "glass", 0)
-ball("door_knob", dx + 0.045, d0 + 0.05, 1.0, 0.026, "brass")
+door_leaf("door", "y", BX0 + 0.05, -2.51, 0.82, sides=(1,), hand=-1)
 
 # bathtub from wall to wall
 ty = BY + 0.38
@@ -964,6 +1010,12 @@ for s in (-1, 1):
     box("roll_arm", px + s * 0.13, (py + BIN) / 2, pz - 0.012, 0.014, BIN - py + 0.02, 0.024, "metal", 0.004)
     box("roll_plate", px + s * 0.13, BIN - 0.005, pz - 0.035, 0.05, 0.012, 0.07, "metal", 0.004)
 
+# built with its door in the TV wall's line; the plan has it at the end of the corridors
+ceiling(BX0 - T, BX1 + T, BY - T, -2.06)
+to_plan = Matrix.Translation((DX - 2, BATH + 1.625, 0)) @ Matrix.Rotation(math.radians(90), 4, "Z")
+room.matrix_world = to_plan @ room.matrix_world
+bpy.context.view_layer.update()
+
 # ---------- merge static geometry ----------
 # One mesh per room keeps draw calls low; anything the web app animates,
 # hides or makes clickable stays separate.
@@ -990,7 +1042,8 @@ for r in [o for o in scene.objects if o.name.startswith("room_")]:
                 metres = sizes[face.material_index]
                 if not metres:
                     continue
-                axis = max(range(3), key=lambda k: abs(face.normal[k]))
+                normal = world.to_3x3() @ face.normal
+                axis = max(range(3), key=lambda k: abs(normal[k]))
                 u, v = ((1, 2), (0, 2), (0, 1))[axis]
                 for i in face.loop_indices:
                     at = world @ mesh.vertices[mesh.loops[i].vertex_index].co
@@ -1004,11 +1057,12 @@ bpy.ops.export_scene.gltf(filepath=str(GLB), export_format="GLB", export_apply=T
 # ---------- walking routes (metres, Blender axes) ----------
 # Must stay clear of furniture: checked below for a body 0.4 m wide.
 ROUTES = {
-    "living": [(-0.2, -1.1), (-0.6, -0.78), (-1.5, -0.78), (-2.2, -0.35)],
-    "bathroom": [(-0.2, -1.1), (-0.6, -0.78), (-1.35, -0.85), (-1.62, -1.4), (-1.62, -2.4), (-1.55, -3.3), (-1.6, -4.25)],
-    "kitchen": [(-0.2, -1.1), (-0.2, 0.5), (0.1, 0.82), (1.0, 0.82), (2.1, 0.45)],
-    "bedroom": [(-0.2, -1.1), (-0.6, -0.78), (-1.5, -0.78), (-2.6, 0.2), (-3.9, 0.55), (-4.55, 1.25),
-                (-5.2, 1.6), (-5.2, 2.4), (-4.2, 2.85), (-3.5, 3.6)],
+    "living": [(-0.2, -3.05), (-0.2, -0.7), (-0.9, 0.1), (-1.5, 0.05), (-1.8, -0.4)],
+    "bathroom": [(-1.5, 0.05), (-1.62, -1.4), (-1.75, -2.5), (-1.85, -5.3), (-1.5, -6.2), (-0.4, -6.3), (0.6, -6.3),
+                 (1.5, -6.22), (2.45, -6.27)],
+    "kitchen": [(-0.2, -0.7), (-0.2, 0.5), (0.1, 0.82), (1.0, 0.82), (2.1, 0.45)],
+    "bedroom": [(-1.8, -0.4), (-2.6, 0.2), (-3.9, 0.55), (-4.55, 1.25), (-5.2, 1.6), (-5.2, 2.4), (-4.2, 2.85),
+                (-3.5, 3.6)],
 }
 deps = bpy.context.evaluated_depsgraph_get()
 for name, points in ROUTES.items():
@@ -1033,7 +1087,7 @@ bg.inputs[0].default_value = (0.55, 0.75, 1, 1)
 bg.inputs[1].default_value = 1.2
 light("sun", "SUN", (0, 0, 5), 9, (1, 0.84, 0.62), 0.03)
 bpy.data.objects["sun"].rotation_euler = Vector((5, 0.4, -2.6)).to_track_quat("-Z", "Y").to_euler()
-for name, x, y, energy in (("living", -3, -0.1, 14), ("bedroom", -3.5, 3.4, 45), ("bathroom", -0.45, -3.75, 30),
+for name, x, y, energy in (("living", -3, -0.1, 14), ("bedroom", -3.5, 3.4, 45), ("bathroom", 1.95, -5.12, 30), ("corridor", -1.85, -4.2, 30), ("corridor2", -0.9, -6.3, 25),
                            ("hall", -0.2, 0.2, 35), ("kitchen", 2.4, 0.2, 55)):
     light(f"lamp_{name}", "POINT", (x, y, 1.95), energy, (1, 0.86, 0.68), 0.18)
 begin("render_only", (0, 0))
@@ -1064,11 +1118,12 @@ scene.camera = cam
 cam.data.lens, cam.data.clip_start = 20, 0.03
 views = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for name, eye, target in (
-    ("hall", (-0.2, -1.75, 1.55), (-0.25, 1.9, 1.25)),
+    ("hall", (-0.2, -3.05, 1.55), (-0.25, 1.9, 1.25)),
+    ("corridor", (-1.7, -1.5, 1.55), (-1.85, -6.8, 1.2)),
     ("living", (-1.3, -0.35, 1.5), (-5.1, 0.1, 1.0)),
     ("unit", (-3.75, 0.75, 1.4), (-3.88, -1.9, 1.1)),
-    ("bathroom", (-1.45, -2.5, 1.55), (-1.15, -4.6, 0.95)),
-    ("toilet", (-1.75, -4.3, 1.5), (-0.6, -2.5, 0.7)),
+    ("bathroom", (0.7, -6.12, 1.55), (2.8, -5.82, 0.95)),
+    ("toilet", (2.5, -6.42, 1.5), (0.7, -5.27, 0.9)),
     ("kitchen", (1.75, 0.65, 1.55), (2.85, -1.5, 1.25)),
     ("bedroom", (-3.5, 3.4, 1.55), (-3.5, 5.0, 0.55)),
     ("drawer", (-3.62, 4.48, 1.0), (-3.51, 4.88, 0.36)),

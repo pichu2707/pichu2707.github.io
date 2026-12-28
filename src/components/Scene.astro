@@ -46,23 +46,28 @@ const links = [
 
 	const EYE_HEIGHT = 1.55; // metros
 	const WALK_SPEED = 1.5; // metros por segundo
+	const LONGEST_WALK = 7; // segundos: si el camino es largo, andamos más deprisa
 
 	// 1. EL PLANO: puntos por los que se puede pisar, vistos desde arriba [x, z].
 	//    Cada punto dice desde cuál se llega a él (`from`), así que forman un árbol
 	//    cuya raíz es la entrada.
 	const spots = {
-		entrance: { at: [-0.2, 1.75], from: null },
-		hall: { at: [-0.2, 1.1], from: 'entrance' },
+		entrance: { at: [-0.2, 3.05], from: null },
+		hall: { at: [-0.2, 0.7], from: 'entrance' },
 
-		livingDoor: { at: [-0.75, 0.78], from: 'hall' },
-		livingInside: { at: [-1.4, 0.74], from: 'livingDoor' },
+		livingDoor: { at: [-0.9, -0.1], from: 'hall' },
+		livingInside: { at: [-1.5, -0.05], from: 'livingDoor' },
 		living: { at: [-1.8, 0.4], from: 'livingInside' },
 
-		bathroomDoor: { at: [-1.62, 1.5], from: 'livingInside' },
-		bathroomInside: { at: [-1.62, 2.4], from: 'bathroomDoor' },
-		besideWindow: { at: [-1.55, 3.3], from: 'bathroomInside' },
-		bathroom: { at: [-1.6, 4.25], from: 'besideWindow' }, // junto a la bañera
-		toilet: { at: [-0.45, 2.85], from: 'besideWindow' },
+		corridorDoor: { at: [-1.62, 1.4], from: 'livingInside' },
+		corridor: { at: [-1.75, 2.5], from: 'corridorDoor' },
+		corridorTurn: { at: [-1.85, 5.3], from: 'corridor' },
+		secondCorridor: { at: [-1.5, 6.2], from: 'corridorTurn' },
+		bathroomDoor: { at: [-0.4, 6.3], from: 'secondCorridor' },
+		bathroomInside: { at: [0.6, 6.3], from: 'bathroomDoor' },
+		besideWindow: { at: [1.5, 6.22], from: 'bathroomInside' },
+		bathroom: { at: [2.45, 6.27], from: 'besideWindow' }, // junto a la bañera
+		toilet: { at: [1.05, 5.12], from: 'besideWindow' },
 
 		rug: { at: [-2.6, -0.2], from: 'living' },
 		besideSofa: { at: [-3.9, -0.55], from: 'rug' },
@@ -91,11 +96,11 @@ const links = [
 		inicio: { spot: 'entrance', lookAt: new THREE.Vector3(-0.25, 1.25, -1.9) },
 		'sobre-mi': { spot: 'living', lookAt: new THREE.Vector3(-5.1, 1, -0.1) },
 		tele: { spot: 'chair', lookAt: new THREE.Vector3(), closeUp: new THREE.Vector3() },
-		proyectos: { spot: 'bathroom', lookAt: new THREE.Vector3(-0.62, 1.15, 2.6) },
+		proyectos: { spot: 'bathroom', lookAt: new THREE.Vector3(0.8, 1.15, 5.3) },
 		rollo: {
 			spot: 'toilet',
-			lookAt: new THREE.Vector3(-0.74, 0.8, 2.41),
-			closeUp: new THREE.Vector3(-0.74, 0.84, 2.86),
+			lookAt: new THREE.Vector3(0.61, 0.8, 5.415),
+			closeUp: new THREE.Vector3(1.06, 0.84, 5.415),
 		},
 		stack: { spot: 'kitchen', lookAt: new THREE.Vector3(3.1, 1.3, 1.5) },
 		aprendiendo: { spot: 'bedroom', lookAt: new THREE.Vector3(-3.5, 0.55, -5) },
@@ -155,10 +160,12 @@ const links = [
 	// 5. LUCES: una general suave y una bombilla por habitación
 	scene.add(new THREE.HemisphereLight('#fff1dc', '#b08a68', 1.3));
 	const lamps: [x: number, z: number, color?: string][] = [
-		[-0.2, -0.2], // recibidor
+		[-0.2, 0.9], // entrada
 		[-3, 0.1], // salón
 		[-3.5, -3.4], // dormitorio
-		[-0.5, 3.75, '#fff1dd'], // baño: la luz del armario de espejo, más blanca
+		[-1.85, 4], // primer pasillo
+		[-0.9, 6.3], // segundo pasillo
+		[1.95, 5.18, '#fff1dd'], // baño: la luz del armario de espejo, más blanca
 		[2.4, -0.2], // cocina
 	];
 	for (const [x, z, color = '#ffd7a3'] of lamps) {
@@ -180,24 +187,18 @@ const links = [
 	const DRAWER_TRAVEL = 0.31; // metros que sale al abrirse
 
 	// El papel del baño, con un proyecto por hoja (en src/lib/paperRoll.ts)
-	const paper = createPaperRoll(
-		scene,
-		camera,
-		house.getObjectByName('bathroom_paper_roll')!,
-		-Math.PI / 2, // el papel cae mirando hacia +z
-	);
+	const paper = createPaperRoll(scene, camera, house.getObjectByName('bathroom_paper_roll')!);
 
 	// El espejo del baño: una lámina que vuelve a dibujar la casa vista desde el otro lado.
 	// Como eso cuesta el doble, solo se enciende cuando estamos cerca (en el bucle).
 	const mirrorBox = new THREE.Box3().setFromObject(house.getObjectByName('bathroom_mirror')!);
 	const mirrorSize = mirrorBox.getSize(new THREE.Vector3());
-	const mirror = new Reflector(new THREE.PlaneGeometry(mirrorSize.z, mirrorSize.y), {
+	const mirror = new Reflector(new THREE.PlaneGeometry(mirrorSize.x, mirrorSize.y), {
 		textureWidth: 768,
 		textureHeight: 768,
 	});
 	mirrorBox.getCenter(mirror.position);
-	mirror.position.x = mirrorBox.min.x - 0.001;
-	mirror.rotation.y = -Math.PI / 2;
+	mirror.position.z = mirrorBox.max.z + 0.001;
 	scene.add(mirror);
 
 	const me = house.getObjectByName('living_me')!;
@@ -253,7 +254,13 @@ const links = [
 
 		const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
 		const length = curve.getLength();
-		walk = { curve, path, length, duration: Math.max(length / WALK_SPEED, 1), elapsed: 0 };
+		walk = {
+			curve,
+			path,
+			length,
+			duration: THREE.MathUtils.clamp(length / WALK_SPEED, 1, LONGEST_WALK),
+			elapsed: 0,
+		};
 	}
 
 	// Al pulsar un enlace cambia el # de la URL. Escuchar eso, y no el clic, hace que
@@ -349,8 +356,8 @@ const links = [
 		hitBox(-3.5, 0.45, -5.25, 0.6, 0.9, 0.5),
 	];
 	const toiletAndRoll = [
-		hitBox(-0.4, 0.4, 2.85, 0.75, 0.8, 0.5),
-		hitBox(-0.74, 0.75, 2.32, 0.4, 0.7, 0.35),
+		hitBox(1.05, 0.4, 5.07, 0.5, 0.8, 0.75),
+		hitBox(0.52, 0.75, 5.415, 0.35, 0.7, 0.4),
 	];
 	// Estando en la habitación `from`, pulsar una de esas cajas nos lleva a `to`
 	const shortcuts = [
@@ -446,9 +453,9 @@ const links = [
 
 		paper.update(dt, room === rooms.rollo && arrived, reducedMotion.matches);
 
-		// x < -0.5 descarta la entrada; una vez ante el rollo, el espejo queda a la espalda
+		// Desde el segundo pasillo; una vez ante el rollo, el espejo queda a la espalda
 		const { x, z } = camera.position;
-		mirror.visible = z > 1.5 && x < -0.5 && !(room === rooms.rollo && arrived);
+		mirror.visible = z > 4.6 && x > -1 && !(room === rooms.rollo && arrived);
 
 		renderer.render(scene, camera);
 	});
