@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- The loose sheets in the nightstand. model.sh saves each .sheet as <id>.png (420x594). Font: Caveat (OFL). -->
+<meta charset="utf-8" />
+<style>
+	@font-face { font-family: Caveat; src: url(caveat.woff2); }
+	body { margin: 0; }
+	.sheet { position: relative; box-sizing: border-box; width: 420px; height: 594px; padding: 34px 30px 0 74px; overflow: hidden;
+		font: 700 40px/1.15 Caveat; color: #1f3a8a;
+		background: linear-gradient(90deg, transparent 56px, #e58a8a 56px 58px, transparent 58px),
+			repeating-linear-gradient(#b9cde0 0 1px, transparent 1px 18px),
+			repeating-linear-gradient(90deg, #b9cde0 0 1px, transparent 1px 18px), #fbf8ee; }
+	h1 { margin: 0 0 20px; font-size: 84px; line-height: 0.9; }
+	svg { display: block; fill: none; stroke: #1f3a8a; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+	.red { stroke: #c2362b; }
+	/* notes.html#tfm shows only that sheet */
+	body:has(:target) .sheet:not(:target) { display: none; }
+</style>
+<div class="sheet" id="tfm">
+	<h1>TFM</h1>
+	<svg width="300" height="380"><path d="M10 10v190h270M45 198v-60h30v60M105 198v-95h30v95M165 198v-75h30v75M225 198v-150h30v150" /><path class="red" d="M40 120 118 80l62 22 66-78m-24 4 24-4 3 24" /><path d="M10 250q60-10 120 0t140-2M10 290q70 8 130-2t110 2M10 330q50-8 100 0t60-2" /></svg>
+</div>
+<div class="sheet" id="tf-jax">
+	<h1>TF <span style="color:#c2362b">vs</span> JAX</h1>
+	<svg width="300" height="330"><path d="M150 5v250M5 40q140-6 285 0M20 80q50-8 105 0M20 120q40 8 90-2M20 160q50-6 100 2M175 80q50 8 105-2M175 120q40-8 80 0M175 160q50 8 100 0" /><path class="red" d="M25 215l18 20 40-50M180 215l18 20 40-50" /><path d="M10 295q70 8 130-2t130 2" /></svg>
+</div>
+<div class="sheet" id="rust">
+	<h1>Rust</h1>
+	<svg width="300" height="380"><rect x="8" y="15" width="100" height="62" rx="6" /><rect x="180" y="15" width="100" height="62" rx="6" /><path class="red" d="M115 46h56m-16-14 17 14-17 14" /><path d="M10 125q60-10 120 0t140-2M10 165q70 8 130-2t110 2M10 205q50-8 100 0t60-2M10 245q60 8 120-2t120 2" /></svg>
+</div>
+<div class="sheet" id="python">
+	<h1>Python</h1>
+	<svg width="300" height="380"><path d="M10 20q50-8 100 0M45 60q60 8 130-2M45 100q50-8 100 0M80 140q60 8 130-2M10 180q50-8 90 0M10 250q60-10 120 0t140-2M10 290q70 8 130-2" /><path class="red" d="M8 330q50 14 110 0" /></svg>
+</div>
