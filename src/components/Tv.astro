@@ -1,6 +1,7 @@
 ---
 // La pantalla de la tele: teletexto, puntos de fósforo y el momento de sintonizar.
 // El contenido entra por el <slot />; los botones de colores, por slot="keys".
+// Con slot="card" se cambia el teletexto entero por otra imagen, como la carta de ajuste.
 import '@fontsource/vt323';
 
 const { id, title, page = 100 } = Astro.props;
@@ -8,18 +9,23 @@ const { id, title, page = 100 } = Astro.props;
 
 <section id={id} class="tv">
 	<article>
-		<div class="teletext">
-			<header>
-				<span>P{page}</span>
-				<span>TELETEXTO</span>
-				<time></time>
-			</header>
-			<h2>{title}</h2>
-			<slot />
-			<nav aria-label="Botones de colores">
-				<slot name="keys" />
-			</nav>
-		</div>
+		{Astro.slots.has('card') ? (
+			<slot name="card" />
+		) : (
+			<div class="teletext">
+				<header>
+					<span>P{page}</span>
+					<span>TELETEXTO</span>
+					<time></time>
+				</header>
+				<h2>{title}</h2>
+				<slot />
+				<nav aria-label="Botones de colores">
+					<slot name="keys" />
+				</nav>
+			</div>
+		)}
+		<div class="snow" aria-hidden="true"></div>
 	</article>
 </section>
 
@@ -164,8 +170,7 @@ const { id, title, page = 100 } = Astro.props;
 	}
 
 	/* Sintonizando: un segundo de nieve hasta que entra la señal */
-	.teletext::after {
-		content: '';
+	.snow {
 		position: absolute;
 		inset: 0;
 		visibility: hidden;
@@ -177,7 +182,7 @@ const { id, title, page = 100 } = Astro.props;
 			animation: switch-on 0.35s ease-out;
 		}
 
-		:global([data-room='tele']) .teletext::after {
+		:global([data-room='tele']) .snow {
 			animation:
 				snow 0.24s steps(1) infinite,
 				tune-in 1.3s forwards;

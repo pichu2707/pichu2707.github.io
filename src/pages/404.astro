@@ -1,26 +1,18 @@
 ---
 import Layout from '../layout/Layout.astro';
 import Tv from '../components/Tv.astro';
+import TestCard from '../components/TestCard.astro';
 ---
 
 <Layout title="Página no encontrada · Javi Lázaro" description="Esta página no existe">
 	<main>
-		<Tv id="error" title="Página no encontrada" page={404}>
-			<p>Has cambiado de canal y aquí no emite nadie. Puede que la dirección esté mal escrita.</p>
-
-			<!-- Con la barra delante, para que lleven a la casa desde cualquier dirección -->
-			<a slot="keys" href="/">
-				Volver a casa
-			</a>
-			<a slot="keys" href="/#proyectos">
-				Proyectos
-			</a>
-			<a slot="keys" href="/#sobre-mi">
-				Quién soy
-			</a>
-			<a slot="keys" href="/#aprendiendo">
-				Aprendiendo
-			</a>
+		<Tv id="error">
+			<TestCard slot="card">
+				<h1>Error 404</h1>
+				<p>Aquí no hay emisión</p>
+				<!-- Con la barra delante, para que lleve a la casa desde cualquier dirección -->
+				<a href="/">Volver a casa</a>
+			</TestCard>
 		</Tv>
 	</main>
 </Layout>
@@ -40,6 +32,21 @@ import Tv from '../components/Tv.astro';
 		background: radial-gradient(circle, #6b3f26, #24130b);
 	}
 
+	h1,
+	p {
+		margin: 0;
+		font: inherit;
+	}
+
+	h1 {
+		color: #ff0;
+		font-size: 1.7em;
+	}
+
+	a {
+		color: #0ff;
+	}
+
 	/* El mueble plateado de la tele */
 	main :global(.tv) {
 		box-sizing: border-box;
@@ -57,7 +64,7 @@ import Tv from '../components/Tv.astro';
 
 	@media (max-width: 40rem) {
 		main :global(article) {
-			aspect-ratio: 4 / 5;
+			aspect-ratio: 1;
 		}
 	}
 </style>

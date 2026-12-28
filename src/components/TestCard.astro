@@ -1,0 +1,95 @@
+---
+// Una carta de ajuste, como las que salían cuando no había emisión.
+// El dibujo es un SVG de 400x300; el mensaje entra por el <slot />, en la franja negra.
+const colors = ['#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
+const greys = ['#000', '#333', '#666', '#999', '#ccc', '#fff'];
+const stripes = [8, 5, 3.5, 2.5, 1.8, 1.2]; // cada zona, más fina: medían la nitidez
+const column = 46;
+const left = 62;
+---
+
+<div class="card">
+	<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+		<defs>
+			<pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+				<path d="M0 0H25M0 0V25" stroke="#e8e8e8" stroke-width="1.6"></path>
+			</pattern>
+			{stripes.map((width, i) => (
+				<pattern id={`stripes-${i}`} width={width * 2} height="10" patternUnits="userSpaceOnUse">
+					<rect width={width} height="10" fill="#fff" />
+				</pattern>
+			))}
+			<clipPath id="circle">
+				<circle cx="200" cy="150" r="138"></circle>
+			</clipPath>
+		</defs>
+
+		<rect width="400" height="300" fill="#6e6e6e"></rect>
+		<rect width="400" height="300" fill="url(#grid)"></rect>
+
+		<g clip-path="url(#circle)">
+			<rect width="400" height="300" fill="#000"></rect>
+			{colors.map((fill, i) => (
+				<rect x={left + i * column} y="46" width={column + 0.5} height="44" fill={fill} />
+			))}
+			{stripes.map((_, i) => (
+				<rect
+					x={left + i * column}
+					y="210"
+					width={column}
+					height="26"
+					fill={`url(#stripes-${i})`}
+				/>
+			))}
+			{greys.map((fill, i) => (
+				<rect x={left + i * column} y="236" width={column + 0.5} height="22" fill={fill} />
+			))}
+			<rect y="258" width="400" height="42" fill="#c0c000"></rect>
+			<rect x="182" y="258" width="36" height="42" fill="#c00000"></rect>
+			<text x="200" y="38">
+				JAVI LÁZARO
+			</text>
+		</g>
+		<circle cx="200" cy="150" r="138" fill="none" stroke="#fff" stroke-width="2"></circle>
+	</svg>
+
+	<div class="message">
+		<slot />
+	</div>
+</div>
+
+<style>
+	.card {
+		position: relative;
+		height: 100%;
+	}
+
+	svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	text {
+		fill: #fff;
+		font:
+			17px VT323,
+			monospace;
+		letter-spacing: 1px;
+		text-anchor: middle;
+	}
+
+	.message {
+		position: absolute;
+		inset: 30.5% 0;
+		display: grid;
+		place-content: center;
+		width: 62cqw;
+		margin: auto;
+		color: #fff;
+		font:
+			clamp(1.1rem, 4.6cqw, 2.1rem) / 1.1 VT323,
+			monospace;
+		text-align: center;
+	}
+</style>
