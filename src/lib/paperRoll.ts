@@ -1,7 +1,7 @@
 // El rollo de papel: cada hoja es un proyecto.
 // Los proyectos salen del HTML: un <dialog data-title data-tech> por hoja, dentro de #rollo.
 import * as THREE from 'three';
-import { playCut, playFlush } from './sounds';
+import { createFlush, playCut } from './sounds';
 
 const WIDTH = 0.2; // metros
 const SHEET = 0.26; // alto de una hoja
@@ -39,6 +39,7 @@ export function createPaperRoll(scene: THREE.Scene, camera: THREE.Camera, roll: 
 	let closing = false;
 	let drawn = '';
 	let audio: AudioContext | undefined;
+	const flush = createFlush();
 
 	// EL RECORRIDO: a `distance` metros del rollo, dónde está el papel.
 	// Pasa por encima del rollo, cae recto y se amontona en zigzag en el suelo.
@@ -102,7 +103,8 @@ export function createPaperRoll(scene: THREE.Scene, camera: THREE.Camera, roll: 
 		audio ??= new AudioContext();
 		void audio.resume();
 		playCut(audio, audio.destination);
-		playFlush(audio, audio.destination, audio.currentTime + 0.2);
+		flush.currentTime = 0;
+		flush.play().catch(() => {}); // sin sonido, la hoja se corta igual
 	}
 
 	function close() {
@@ -130,6 +132,11 @@ export function createPaperRoll(scene: THREE.Scene, camera: THREE.Camera, roll: 
 
 	// Se llama en cada fotograma
 	function update(dt: number, seated: boolean, instant: boolean) {
+		if (seated && flush.preload === 'none') {
+			flush.preload = 'auto';
+			flush.load();
+		}
+
 		if (cutSheet === null) {
 			const target = seated ? pullFromScroll() : 1;
 			pulled = instant ? target : THREE.MathUtils.damp(pulled, target, 7, dt);
