@@ -12,18 +12,52 @@ import Learning from './Learning.astro';
 const t = translate(Astro.currentLocale, {
 	es: {
 		description: 'Desarrollador de software y consultor de IA',
+		invitation:
+			'Mi porfolio es una casa en 3D: entra, siéntate a ver la tele y tira del papel para descubrir mis proyectos.',
+		imageAlt: 'Un salón en 3D con una silueta sentada a contraluz junto a la tele',
+		ogLocale: 'es_ES',
+		ogOther: 'en_GB',
 		other: 'en',
 		switchTo: 'English',
 	},
-	en: { description: 'Software developer and AI consultant', other: 'es', switchTo: 'Español' },
+	en: {
+		description: 'Software developer and AI consultant',
+		invitation:
+			'My portfolio is a 3D house: come in, sit down to watch TV and pull the paper to discover my projects.',
+		imageAlt: 'A 3D living room with a backlit figure sitting next to the TV',
+		ogLocale: 'en_GB',
+		ogOther: 'es_ES',
+		other: 'es',
+		switchTo: 'Español',
+	},
 });
+
+// Lo que se ve al compartir el enlace en LinkedIn, WhatsApp... Tienen que ser direcciones completas
+const url = getAbsoluteLocaleUrl(Astro.currentLocale ?? 'es');
+const image = new URL(`/og/${Astro.currentLocale}.jpg`, Astro.site).href;
+const shareTitle = `Javi Lázaro · ${t.description}`;
 ---
 
-<Layout title="Javi Lázaro" description={t.description}>
+<Layout title={shareTitle} description={t.invitation}>
 	<Fragment slot="head">
 		<link rel="alternate" hreflang="es" href={getAbsoluteLocaleUrl('es')} />
 		<link rel="alternate" hreflang="en" href={getAbsoluteLocaleUrl('en')} />
 		<link rel="alternate" hreflang="x-default" href={getAbsoluteLocaleUrl('es')} />
+		<link rel="canonical" href={url} />
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Javi Lázaro" />
+		<meta property="og:locale" content={t.ogLocale} />
+		<meta property="og:locale:alternate" content={t.ogOther} />
+		<meta property="og:url" content={url} />
+		<meta property="og:title" content={shareTitle} />
+		<meta property="og:description" content={t.invitation} />
+		<meta property="og:image" content={image} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={t.imageAlt} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:creator" content="@JaviLazaroSEO" />
 	</Fragment>
 
 	<Scene />
