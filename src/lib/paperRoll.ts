@@ -1,5 +1,5 @@
 // El rollo de papel: cada hoja es un proyecto.
-// Los proyectos salen del HTML: un <dialog data-title data-tech> por hoja, dentro de #rollo.
+// Los proyectos salen del HTML: un <dialog data-title data-tech> con su <img> por hoja, dentro de #rollo.
 import * as THREE from 'three';
 import { createFlush, playCut } from './sounds';
 
@@ -229,9 +229,9 @@ function printPaper(dialogs: HTMLDialogElement[]) {
 			pen.font = `700 ${size * fit}px system-ui, sans-serif`;
 			pen.fillText(text, width / 2, top + y * height);
 		};
-		write(`${i + 1} / ${count}`, 0.2, height * 0.06, '#6b7f92');
-		write(dataset.title ?? '', 0.52, height * 0.14, '#1f4b77');
-		write(dataset.tech ?? '', 0.68, height * 0.075, '#6b7f92');
+		write(`${i + 1} / ${count}`, 0.11, height * 0.05, '#6b7f92');
+		write(dataset.title ?? '', 0.75, height * 0.13, '#1f4b77');
+		write(dataset.tech ?? '', 0.86, height * 0.07, '#6b7f92');
 
 		// La línea de puntos por donde se corta
 		pen.strokeStyle = '#a9a294';
@@ -247,5 +247,26 @@ function printPaper(dialogs: HTMLDialogElement[]) {
 	const texture = new THREE.CanvasTexture(canvas);
 	texture.colorSpace = THREE.SRGBColorSpace;
 	texture.anisotropy = 8;
+
+	// Las imágenes tardan en llegar: cada una se estampa cuando está lista
+	dialogs.forEach(async (dialog, i) => {
+		const image = dialog.querySelector('img');
+		if (!image) return;
+		try {
+			await image.decode();
+		} catch {
+			return; // sin imagen, la hoja se queda con el texto
+		}
+		const size = height * 0.42;
+		const x = (width - size) / 2;
+		const y = (count - i + 0.17) * height;
+		pen.save();
+		pen.beginPath();
+		pen.roundRect(x, y, size, size, size * 0.12);
+		pen.clip();
+		pen.drawImage(image, x, y, size, size);
+		pen.restore();
+		texture.needsUpdate = true;
+	});
 	return texture;
 }
